@@ -16,7 +16,13 @@
   ========================================================== -->
   <header class="topbar" role="banner">
     <div class="topbar-left">
-      <button id="btn-mobile-menu" class="icon-btn mobile-only" aria-label="Menu">MENU</button>
+      <button id="btn-mobile-menu" class="icon-btn mobile-only" aria-label="Menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
       <a href="#inicio" class="brand" data-view="view-inicio">
         <span class="brand-logo-box">EZ</span>
         <span class="brand-name">EZASSEMBLY</span>
@@ -625,6 +631,8 @@
     </div>
   </div>
 
+  <div id="mobile-sidebar-backdrop" class="mobile-sidebar-backdrop"></div>
+
   <button type="button" id="go-lectura" data-view="view-lectura" hidden></button>
   <button type="button" id="go-cargar" data-view="view-cargar" hidden></button>
   <button type="button" id="go-mueble" data-view="view-lectura" data-mueble="m1" hidden></button>
@@ -636,5 +644,21 @@
   <script src="../js/hardware3d.js"></script>
   <script src="../js/desbloqueo.js"></script>
   <script src="../js/ia.js"></script>
+  <script>
+    (function () {
+      var sb = document.getElementById('desktop-sidebar');
+      var bd = document.getElementById('mobile-sidebar-backdrop');
+      if (!sb || !bd) return;
+      function syncDrawer() {
+        var open = sb.classList.contains('open');
+        bd.classList.toggle('visible', open);
+        document.body.classList.toggle('drawer-locked', open);
+      }
+      new MutationObserver(syncDrawer).observe(sb, { attributes: true, attributeFilter: ['class'] });
+      bd.addEventListener('click', function () {
+        sb.classList.remove('open');
+      });
+    })();
+  </script>
 </body>
 </html>
