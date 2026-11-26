@@ -261,9 +261,38 @@ body.high-contrast .step-badge-num { color: #000000; }
 @media (max-width: 768px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: inline-flex; }
-  .sidebar { display: none; position: fixed; top: 68px; left: 0; bottom: 56px; z-index: 95; width: 245px; }
+  html, body { max-width: 100%; overflow-x: hidden; }
+
+  .topbar {
+    height: auto;
+    min-height: 60px;
+    padding: 0.65rem 0.9rem;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0.55rem;
+    column-gap: 0.5rem;
+  }
+  .topbar-left { min-width: 0; gap: 0.45rem; }
+  .brand { font-size: 1rem; gap: 0.4rem; }
+  .topbar-actions { gap: 0.4rem; justify-self: end; }
+  .top-ghost-btn, .user-profile-pill { padding: 0.3rem 0.6rem; font-size: 0.78rem; }
+  .search-bar {
+    grid-column: 1 / -1;
+    max-width: 100%;
+    width: 100%;
+    padding: 0.25rem 0.4rem 0.25rem 0.9rem;
+  }
+
+  .app-shell { width: 100%; overflow-x: hidden; }
+  .sidebar { display: none; position: fixed; top: 108px; left: 0; bottom: 56px; z-index: 95; width: 245px; }
   .sidebar.open { display: flex; }
-  .main-content { padding: 1.15rem 1rem 4.75rem; }
+
+  .main-content { width: 100%; max-width: 100%; padding: 1.1rem 0.95rem 4.75rem; }
+  .hero-card-blue { padding: 1.35rem 1.15rem; grid-template-columns: 1fr; }
+  .hero-card-content h2 { font-size: 1.35rem; }
+  .hero-card-img { justify-content: center; }
+  .hero-card-img img { max-width: 210px; max-height: 180px; }
+
   .home-pills-row, .upload-cards-3, .catalog-grid-4, .hw-grid-3, .form-2col-inputs { grid-template-columns: 1fr; }
   .mobile-bottom-nav { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; bottom: 0; left: 0; right: 0; height: 56px; background: var(--topbar-bg); z-index: 100; }
   .mob-nav-btn { background: transparent; border: none; color: #CBD5E1; font-weight: 600; font-size: 0.85rem; }
