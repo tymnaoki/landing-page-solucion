@@ -1,216 +1,320 @@
 /* =========================================================
-   EZASSEMBLY - VISOR 3D DE MUEBLES POR PASOS (THREE.JS)
+   EZASSEMBLY - VISOR 3D INTERACTIVO
 ========================================================= */
-document.addEventListener('DOMContentLoaded', () => {
-  'use strict';
-  if (!window.THREE) return;
+(function () {
+  const BOX_ID = "model-3d-box";
+  let scene, camera, renderer, rootGroup, furnitureGroup, highlightMesh;
+  let isDragging = false, prevX = 0, prevY = 0;
+  let rotX = 0.28, rotY = -0.52, zoomDist = 5.4;
+  let autoRotate = false, wireMode = false, currentStepIdx = 0;
+  let hudEl, containerEl, resizeObserver;
 
-  function woodTex(base, vein) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d');
-    g.fillStyle = base;
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = vein;
-    for (let y = 0; y < 128; y += 6) {
-      g.globalAlpha = 0.14 + (y % 12) * 0.01;
-      g.fillRect(0, y, 128, 2);
+  function getBoxSize(el) {
+    if (!el) return { w: 480, h: 360 };
+    const rect = el.getBoundingClientRect();
+    let w = Math.round(rect.width) || el.clientWidth || 0;
+    let h = Math.round(rect.height) || el.clientHeight || 0;
+    if (w < 40) {
+      const parentW = el.parentElement ? el.parentElement.clientWidth : 0;
+      w = parentW > 60 ? parentW : (window.innerWidth <= 768 ? Math.max(260, window.innerWidth - 48) : 480);
     }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  }
-
-  const MAT = {
-    oak: new THREE.MeshStandardMaterial({ map: woodTex('#d7b180', '#9c6e3b'), roughness: 0.65 }),
-    walnut: new THREE.MeshStandardMaterial({ map: woodTex('#7c4a27', '#3f210e'), roughness: 0.6 }),
-    white: new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.55 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 }),
-    dowel: new THREE.MeshStandardMaterial({ color: 0xb8864b, roughness: 0.75 }),
-    back: new THREE.MeshStandardMaterial({ color: 0xcaa472, roughness: 0.85 })
-  };
-
-  function box(w, h, d, mat, x, y, z, step, rx = 0, ry = 0, rz = 0) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    m.userData.step = step;
-    m.castShadow = m.receiveShadow = true;
-    return m;
-  }
-  function cyl(r, h, mat, x, y, z, step, rx = 0, rz = 0) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, 0, rz);
-    m.userData.step = step;
-    m.castShadow = true;
-    return m;
-  }
-
-  function buildFurniture(id) {
-    const g = new THREE.Group();
-    if (id === 'm1') { // Escritorio Nordico (6 pasos)
-      g.add(box(1.5, 0.05, 0.75, MAT.oak, 0, 0.74, 0, 1));
-      [[-0.65, -0.3], [0.65, -0.3], [-0.65, 0.3], [0.65, 0.3]].forEach(([x, z]) => {
-        g.add(cyl(0.015, 0.06, MAT.dowel, x, 0.7, z, 2));
-        g.add(box(0.11, 0.015, 0.11, MAT.steel, x, 0.708, z, 3));
-        g.add(cyl(0.026, 0.74, MAT.oak, x * 1.06, 0.355, z * 1.06, 4, z > 0 ? -0.08 : 0.08, x > 0 ? 0.08 : -0.08));
-      });
-      g.add(box(1.3, 0.1, 0.025, MAT.oak, 0, 0.62, -0.28, 5));
-      g.add(box(0.7, 0.03, 0.03, MAT.steel, 0, 0.45, -0.28, 6));
-    } else if (id === 'm2') { // Estante Vertical (6 pasos)
-      [-0.38, 0.38].forEach(x => g.add(box(0.03, 1.85, 0.34, MAT.oak, x, 0.925, 0, 1)));
-      [-0.36, 0.36].forEach(x => [0.05, 0.92, 1.82].forEach(y => g.add(cyl(0.012, 0.04, MAT.steel, x, y, 0, 2, 0, Math.PI / 2))));
-      [0.04, 0.92, 1.83].forEach(y => g.add(box(0.74, 0.03, 0.33, MAT.oak, 0, y, 0, 3)));
-      g.add(box(0.76, 1.82, 0.012, MAT.back, 0, 0.92, -0.165, 4));
-      [0.48, 1.38].forEach(y => g.add(box(0.73, 0.026, 0.31, MAT.oak, 0, y, 0.005, 5)));
-      [-0.32, 0.32].forEach(x => g.add(box(0.05, 0.07, 0.05, MAT.steel, x, 1.81, -0.14, 6)));
-    } else if (id === 'm3') { // Mesa de Centro (5 pasos)
-      g.add(box(1.05, 0.045, 0.62, MAT.walnut, 0, 0.46, 0, 1));
-      [[-0.45, -0.24], [0.45, -0.24], [-0.45, 0.24], [0.45, 0.24]].forEach(([x, z]) => {
-        g.add(box(0.055, 0.44, 0.055, MAT.walnut, x, 0.22, z, 2));
-        g.add(cyl(0.026, 0.012, MAT.steel, x, 0.006, z, 5));
-      });
-      g.add(box(0.92, 0.03, 0.5, MAT.walnut, 0, 0.16, 0, 3));
-      [[-0.45, -0.24], [0.45, -0.24], [-0.45, 0.24], [0.45, 0.24]].forEach(([x, z]) => g.add(cyl(0.014, 0.05, MAT.steel, x, 0.44, z, 4)));
-    } else { // Comoda 6 Cajones (6 pasos)
-      [-0.58, 0, 0.58].forEach(x => g.add(box(0.028, 0.88, 0.48, MAT.white, x, 0.44, 0, 1)));
-      g.add(box(1.19, 0.03, 0.5, MAT.white, 0, 0.895, 0, 2));
-      g.add(box(1.16, 0.03, 0.48, MAT.white, 0, 0.02, 0, 2));
-      g.add(box(1.16, 0.86, 0.012, MAT.back, 0, 0.45, -0.235, 3));
-      for (let col = 0; col < 2; col++) {
-        for (let row = 0; row < 3; row++) {
-          const cx = col === 0 ? -0.29 : 0.29, cy = 0.18 + row * 0.27;
-          g.add(box(0.54, 0.24, 0.024, MAT.white, cx, cy, 0.24, 4));
-          g.add(box(0.5, 0.19, 0.4, MAT.back, cx, cy - 0.01, 0.03, 4));
-          g.add(box(0.14, 0.016, 0.025, MAT.steel, cx, cy + 0.02, 0.265, 5));
-        }
-      }
-      g.add(box(1.12, 0.05, 0.02, MAT.steel, 0, 0.015, 0.22, 6));
+    if (h < 40) {
+      h = window.innerWidth <= 768 ? 300 : 380;
     }
-    return g;
+    return { w, h };
   }
 
-  function makeScene(boxEl, camPos) {
-    const w = boxEl.clientWidth || 360, h = boxEl.clientHeight || 300;
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf1f5f9);
-    const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 50);
-    camera.position.set(...camPos);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+  function resizeRenderer() {
+    if (!renderer || !camera || !containerEl) return;
+    const { w, h } = getBoxSize(containerEl);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(w, h);
-    boxEl.appendChild(renderer.domElement);
+    const cnv = renderer.domElement;
+    if (cnv) {
+      cnv.style.width = "100%";
+      cnv.style.height = "100%";
+      cnv.style.display = "block";
+    }
+  }
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.85);
-    dl.position.set(3, 5, 4);
-    scene.add(dl);
-    const grid = new THREE.GridHelper(3.2, 12, 0x94a3b8, 0xe2e8f0);
+  function init3D() {
+    containerEl = document.getElementById(BOX_ID);
+    if (!containerEl || typeof THREE === "undefined") return;
+
+    containerEl.querySelectorAll("img, .img-slot-box, canvas, .v3d-hud").forEach((n) => n.remove());
+
+    const { w, h } = getBoxSize(containerEl);
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xeef4fb);
+
+    camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+    updateCamera();
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
+    containerEl.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.78);
+    scene.add(ambient);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    keyLight.position.set(4, 7, 5);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+    fillLight.position.set(-5, 3, -4);
+    scene.add(fillLight);
+
+    const grid = new THREE.GridHelper(6, 12, 0xcbd5e1, 0xe2e8f0);
+    grid.position.y = -1.15;
     scene.add(grid);
-    return { scene, camera, renderer };
+
+    rootGroup = new THREE.Group();
+    furnitureGroup = new THREE.Group();
+    rootGroup.add(furnitureGroup);
+    scene.add(rootGroup);
+
+    buildFurnitureById(getCurrentMuebleId());
+    applyStepVisual(0);
+
+    hudEl = document.createElement("div");
+    hudEl.className = "v3d-hud";
+    hudEl.textContent = "Arrastra para rotar · Rueda para zoom · Toca 360 o 3D";
+    containerEl.appendChild(hudEl);
+
+    bindEvents();
+
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => resizeRenderer());
+      resizeObserver.observe(containerEl);
+    }
+
+    animate();
   }
 
-  /* Visor principal en Guia 3D */
-  const host = document.getElementById('model-3d-box');
-  if (!host) return;
-  host.innerHTML = '<span class="v3d-hud" id="v3d-hud">Arrastra para rotar · Rueda para zoom</span>';
-  const { scene, camera, renderer } = makeScene(host, [1.85, 1.35, 2.1]);
-
-  let model = null, stepMax = 1, rotY = 0.55, rotX = 0.28, dist = 2.6, autoSpin = false, wire = false, drag = false, px = 0, py = 0;
-
-  function loadModel(id) {
-    if (model) scene.remove(model);
-    model = buildFurniture(id);
-    scene.add(model);
-    applyStep(window.EZ_APP?.state.currentStepIndex ?? 0);
+  function getCurrentMuebleId() {
+    const activeCat = document.querySelector(".catalog-item-card.selected-mueble");
+    if (activeCat && activeCat.dataset.mueble) return activeCat.dataset.mueble;
+    const heading = document.getElementById("guia3d-main-heading");
+    if (heading && heading.textContent.toLowerCase().includes("estante")) return "m2";
+    if (heading && heading.textContent.toLowerCase().includes("mesa")) return "m3";
+    if (heading && heading.textContent.toLowerCase().includes("cómoda")) return "m4";
+    return "m1";
   }
 
-  function applyStep(idx) {
-    stepMax = idx + 1;
-    if (!model) return;
-    model.traverse(o => {
-      if (o.isMesh && o.userData.step) {
-        const s = o.userData.step;
-        o.visible = s <= stepMax;
-        if (o.material && !o.userData.baseMat) o.userData.baseMat = o.material;
-        o.material = (s === stepMax)
-          ? new THREE.MeshStandardMaterial({ color: 0x0077ff, emissive: 0x003388, roughness: 0.4, wireframe: wire })
-          : o.userData.baseMat;
-        if (o.material !== o.userData.baseMat) {} else { o.material.wireframe = wire; }
+  function makeMat(color, roughness = 0.65) {
+    return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.08, wireframe: wireMode });
+  }
+
+  function addBox(group, w, h, d, x, y, z, mat, name) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.name = name || "";
+    group.add(mesh);
+    return mesh;
+  }
+
+  function buildFurnitureById(id) {
+    while (furnitureGroup.children.length > 0) {
+      furnitureGroup.remove(furnitureGroup.children[0]);
+    }
+    const wood = makeMat(0xd4a373);
+    const darkWood = makeMat(0x8d5b4c);
+    const metal = makeMat(0x334155, 0.35);
+
+    if (id === "m2") {
+      addBox(furnitureGroup, 1.5, 0.08, 0.65, 0, -1.05, 0, wood, "base");
+      addBox(furnitureGroup, 1.5, 0.08, 0.65, 0, 1.05, 0, wood, "top");
+      addBox(furnitureGroup, 0.08, 2.15, 0.65, -0.71, 0, 0, wood, "left");
+      addBox(furnitureGroup, 0.08, 2.15, 0.65, 0.71, 0, 0, wood, "right");
+      addBox(furnitureGroup, 1.36, 0.06, 0.6, 0, -0.35, 0, darkWood, "shelf1");
+      addBox(furnitureGroup, 1.36, 0.06, 0.6, 0, 0.35, 0, darkWood, "shelf2");
+    } else if (id === "m3") {
+      addBox(furnitureGroup, 2.1, 0.1, 1.1, 0, -0.25, 0, wood, "top");
+      [[-0.9, -0.7, -0.42], [0.9, -0.7, -0.42], [-0.9, -0.7, 0.42], [0.9, -0.7, 0.42]].forEach((p, i) => {
+        addBox(furnitureGroup, 0.1, 0.82, 0.1, p[0], p[1], p[2], metal, "leg" + i);
+      });
+      addBox(furnitureGroup, 1.7, 0.05, 0.75, 0, -0.78, 0, darkWood, "lowerShelf");
+    } else if (id === "m4") {
+      addBox(furnitureGroup, 1.9, 1.35, 0.8, 0, -0.35, 0, wood, "body");
+      [-0.42, 0.02, 0.46].forEach((yy, idx) => {
+        addBox(furnitureGroup, 0.86, 0.34, 0.05, -0.45, yy, 0.41, darkWood, "drawerL" + idx);
+        addBox(furnitureGroup, 0.86, 0.34, 0.05, 0.45, yy, 0.41, darkWood, "drawerR" + idx);
+      });
+    } else {
+      addBox(furnitureGroup, 2.3, 0.1, 1.15, 0, 0.35, 0, wood, "top");
+      addBox(furnitureGroup, 0.09, 1.45, 1.05, -1.02, -0.38, 0, darkWood, "left");
+      addBox(furnitureGroup, 0.09, 1.45, 1.05, 1.02, -0.38, 0, darkWood, "right");
+      addBox(furnitureGroup, 1.95, 0.08, 0.9, 0, -0.95, -0.05, metal, "stretcher");
+      addBox(furnitureGroup, 0.75, 0.22, 0.85, 0.58, 0.18, 0, darkWood, "drawer");
+    }
+
+    const box3 = new THREE.Box3().setFromObject(furnitureGroup);
+    const size = new THREE.Vector3();
+    box3.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z) || 2;
+    const scale = 2.5 / maxDim;
+    furnitureGroup.scale.setScalar(scale);
+
+    const center = new THREE.Vector3();
+    box3.getCenter(center);
+    furnitureGroup.position.sub(center.multiplyScalar(scale));
+    furnitureGroup.position.y += 0.1;
+
+    if (highlightMesh) {
+      rootGroup.remove(highlightMesh);
+      highlightMesh = null;
+    }
+    const wireGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(2.6, 1.8, 1.4));
+    highlightMesh = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x0077ff }));
+    highlightMesh.position.copy(furnitureGroup.position);
+    rootGroup.add(highlightMesh);
+  }
+
+  function applyStepVisual(stepIdx) {
+    currentStepIdx = Math.max(0, stepIdx || 0);
+    if (!furnitureGroup || !furnitureGroup.children.length) return;
+    const parts = furnitureGroup.children;
+    parts.forEach((child, i) => {
+      const unlockedCount = Math.min(parts.length, currentStepIdx + 2);
+      const visible = i < unlockedCount;
+      child.visible = visible;
+      if (visible && child.material && !child.material.wireframe) {
+        const isCurrent = i === (currentStepIdx % parts.length);
+        child.material.emissive = new THREE.Color(isCurrent ? 0x0077ff : 0x000000);
+        child.material.emissiveIntensity = isCurrent ? 0.24 : 0;
       }
     });
   }
 
-  host.addEventListener('pointerdown', e => { drag = true; px = e.clientX; py = e.clientY; });
-  window.addEventListener('pointerup', () => { drag = false; });
-  host.addEventListener('pointermove', e => {
-    if (!drag) return;
-    rotY += (e.clientX - px) * 0.012;
-    rotX = Math.max(-0.2, Math.min(1.2, rotX + (e.clientY - py) * 0.01));
-    px = e.clientX; py = e.clientY;
-  });
-  host.addEventListener('wheel', e => {
-    e.preventDefault();
-    dist = Math.max(1.3, Math.min(4.5, dist + (e.deltaY > 0 ? 0.22 : -0.22)));
-  }, { passive: false });
+  function updateCamera() {
+    if (!camera) return;
+    camera.position.x = zoomDist * Math.sin(rotY) * Math.cos(rotX);
+    camera.position.y = zoomDist * Math.sin(rotX);
+    camera.position.z = zoomDist * Math.cos(rotY) * Math.cos(rotX);
+    camera.lookAt(0, 0, 0);
+  }
 
-  document.getElementById('btn-fit-view')?.addEventListener('click', () => { rotY = 0.55; rotX = 0.28; dist = 2.6; autoSpin = false; wire = false; applyStep(stepMax - 1); });
-  document.getElementById('btn-prev-angle')?.addEventListener('click', () => { rotY -= 0.45; });
-  document.getElementById('btn-next-angle')?.addEventListener('click', () => { rotY += 0.45; });
-  document.getElementById('btn-rotate-3d')?.addEventListener('click', () => { autoSpin = !autoSpin; });
-  document.getElementById('btn-toggle-wire')?.addEventListener('click', () => { wire = !wire; applyStep(stepMax - 1); });
+  function bindEvents() {
+    if (!renderer || !renderer.domElement) return;
+    const dom = renderer.domElement;
 
-  function tick() {
-    requestAnimationFrame(tick);
-    if (host.offsetParent === null) return;
-    const w = host.clientWidth, h = host.clientHeight;
-    if (w && h && (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()))) {
-      renderer.setSize(w, h);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+    dom.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      autoRotate = false;
+      const rotBtn = document.getElementById("btn-rotate-3d");
+      if (rotBtn) rotBtn.classList.remove("active");
+      prevX = e.clientX;
+      prevY = e.clientY;
+      dom.setPointerCapture(e.pointerId);
+    });
+
+    dom.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      rotY += dx * 0.012;
+      rotX = Math.max(-1.2, Math.min(1.2, rotX + dy * 0.012));
+      updateCamera();
+    });
+
+    const stopDrag = () => { isDragging = false; };
+    dom.addEventListener("pointerup", stopDrag);
+    dom.addEventListener("pointercancel", stopDrag);
+
+    dom.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoomDist = Math.max(2.6, Math.min(9.5, zoomDist + e.deltaY * 0.004));
+      updateCamera();
+    }, { passive: false });
+
+    const fitBtn = document.getElementById("btn-fit-view");
+    if (fitBtn) {
+      fitBtn.addEventListener("click", () => {
+        rotX = 0.28; rotY = -0.52; zoomDist = 5.4; autoRotate = false;
+        updateCamera();
+        document.querySelectorAll("#view-guia3d .circle-tool").forEach((b) => b.classList.remove("active"));
+        fitBtn.classList.add("active");
+        if (hudEl) hudEl.textContent = "Vista centrada (FIT)";
+      });
     }
-    if (autoSpin) rotY += 0.012;
-    const targetY = 0.55;
-    camera.position.set(
-      Math.sin(rotY) * Math.cos(rotX) * dist,
-      targetY + Math.sin(rotX) * dist,
-      Math.cos(rotY) * Math.cos(rotX) * dist
-    );
-    camera.lookAt(0, targetY, 0);
+
+    const prevBtn = document.getElementById("btn-prev-angle");
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        autoRotate = false;
+        rotY -= 0.45;
+        updateCamera();
+        if (hudEl) hudEl.textContent = "Rotación izquierda";
+      });
+    }
+
+    const nextBtn = document.getElementById("btn-next-angle");
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        autoRotate = false;
+        rotY += 0.45;
+        updateCamera();
+        if (hudEl) hudEl.textContent = "Rotación derecha";
+      });
+    }
+
+    const rot360Btn = document.getElementById("btn-rotate-3d");
+    if (rot360Btn) {
+      rot360Btn.addEventListener("click", () => {
+        autoRotate = !autoRotate;
+        rot360Btn.classList.toggle("active", autoRotate);
+        if (hudEl) hudEl.textContent = autoRotate ? "Rotación 360° activa" : "Rotación 360° pausada";
+      });
+    }
+
+    const wireBtn = document.getElementById("btn-toggle-wire");
+    if (wireBtn) {
+      wireBtn.addEventListener("click", () => {
+        wireMode = !wireMode;
+        wireBtn.classList.toggle("active", wireMode);
+        buildFurnitureById(getCurrentMuebleId());
+        applyStepVisual(currentStepIdx);
+        if (hudEl) hudEl.textContent = wireMode ? "Modo estructura 3D / alambre" : "Modo sólido 3D";
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      const stepBtn = e.target.closest(".thumb-step-btn");
+      if (stepBtn && stepBtn.dataset.step !== undefined) {
+        applyStepVisual(parseInt(stepBtn.dataset.step, 10) || 0);
+      }
+      const navBtn = e.target.closest("[data-view='view-guia3d']");
+      if (navBtn) {
+        buildFurnitureById(getCurrentMuebleId());
+        applyStepVisual(0);
+        setTimeout(resizeRenderer, 60);
+        setTimeout(resizeRenderer, 220);
+      }
+    });
+
+    window.addEventListener("resize", () => setTimeout(resizeRenderer, 80));
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    if (!renderer || !scene || !camera) return;
+    if (autoRotate && !isDragging) {
+      rotY += 0.015;
+      updateCamera();
+    }
     renderer.render(scene, camera);
   }
-  tick();
 
-  /* Mini visor 3D dentro de Realidad Aumentada */
-  const arStage = document.getElementById('ar-camera-stage');
-  let arMini = null;
-  if (arStage) {
-    const miniBox = document.createElement('div');
-    miniBox.className = 'ar-3d-mini';
-    arStage.appendChild(miniBox);
-    arMini = makeScene(miniBox, [1.5, 1.1, 1.7]);
-    arMini.camera.lookAt(0, 0.5, 0);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(init3D, 80));
+  } else {
+    setTimeout(init3D, 80);
   }
-  function loadArMini(id) {
-    if (!arMini) return;
-    if (arMini.model) arMini.scene.remove(arMini.model);
-    arMini.model = buildFurniture(id);
-    arMini.model.scale.setScalar(0.85);
-    arMini.scene.add(arMini.model);
-  }
-  (function tickAr() {
-    requestAnimationFrame(tickAr);
-    if (!arMini || !arStage || arStage.offsetParent === null) return;
-    if (arMini.model) arMini.model.rotation.y += 0.01;
-    arMini.renderer.render(arMini.scene, arMini.camera);
-  })();
-
-  document.addEventListener('ez:mueble', e => { loadModel(e.detail.muebleId); loadArMini(e.detail.muebleId); });
-  document.addEventListener('ez:step', e => applyStep(e.detail.stepIndex));
-
-  window.EZ_MOD = { buildFurniture, MAT, woodTex };
-  const initId = window.EZ_APP?.state.currentMuebleId || 'm1';
-  loadModel(initId);
-  loadArMini(initId);
-});
+})();
