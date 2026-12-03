@@ -1,5 +1,5 @@
 /* =========================================================
-   EZASSEMBLY - ESTILOS COMPLETOS (V3.0 + RESPONSIVE + AUTH)
+   EZASSEMBLY - ESTILOS COMPLETOS (V3.0 + 3D + RESPONSIVE)
 ========================================================= */
 :root {
   --bg-page: #F4F7FB;
@@ -57,6 +57,11 @@ html, body {
   background: var(--bg-page);
   color: var(--text-main);
   line-height: 1.5;
+}
+
+h1, h2, .breadcrumb, #home-greeting-title {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 button {
@@ -195,10 +200,13 @@ input:focus, select:focus, textarea:focus {
 .top-ghost-btn {
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: #FFFFFF;
-  padding: 0.4rem 0.75rem;
+  padding: 0.45rem 0.65rem;
   border-radius: 8px;
   font-size: 0.78rem;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .user-profile-pill {
@@ -648,7 +656,9 @@ input:focus, select:focus, textarea:focus {
 .diff-low { color: #15803D; }
 .diff-med { color: #B45309; }
 
-/* Visor 3D y Guia 3D */
+/* =========================================================
+   VISOR 3D Y GUIA 3D (PC Y MOVIL)
+========================================================= */
 .viewer-2col {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -687,22 +697,28 @@ input:focus, select:focus, textarea:focus {
 .viewer-canvas,
 #model-3d-box,
 #room-box {
-  position: relative;
+  position: relative !important;
   flex: 1;
-  height: 380px;
+  width: 100% !important;
+  min-height: 360px !important;
+  height: 380px !important;
   border-radius: 14px;
-  background: #E2E8F0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #DBEAFE !important;
+  overflow: hidden !important;
+  display: block !important;
 }
 
-.viewer-canvas img {
-  max-height: 85%;
-  max-width: 85%;
-  object-fit: contain;
-  transition: transform 0.25s ease;
+#model-3d-box canvas,
+#room-box canvas {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#model-3d-box > img,
+#model-3d-box > .img-slot-box,
+#room-box > img {
+  display: none !important;
 }
 
 .v3d-hud {
@@ -1532,14 +1548,17 @@ input:focus, select:focus, textarea:focus {
 }
 
 .auth-box {
+  position: relative;
+  z-index: 10000;
   background: #FFFFFF;
   color: #0F172A;
   width: 100%;
   max-width: 420px;
   min-width: 0;
-  border-radius: 20px;
-  padding: 1.75rem 1.5rem;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  border-radius: 22px;
+  padding: 1.85rem 1.6rem;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.15);
+  transform: translateY(-14px);
   margin: auto;
 }
 
@@ -1591,7 +1610,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.86rem;
 }
 
-/* Fix cuadritos del código de verificación (PC y Móvil) */
+/* Cuadritos del código de verificación (PC y Móvil) */
 .code-inputs,
 #verify-digits {
   display: flex !important;
@@ -1661,8 +1680,9 @@ input:focus, select:focus, textarea:focus {
   }
 
   .topbar {
-    padding: 0.6rem 0.85rem !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
+    padding: 0.55rem 0.75rem !important;
+    gap: 0.45rem !important;
   }
 
   .desktop-only {
@@ -1671,17 +1691,35 @@ input:focus, select:focus, textarea:focus {
 
   .mobile-only {
     display: inline-flex !important;
-    padding: 0.35rem 0.6rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.38rem;
     border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 8px;
-    font-size: 0.78rem;
-    font-weight: 700;
+  }
+
+  .brand-name {
+    font-size: 0.9rem !important;
   }
 
   .search-bar {
-    order: 3;
-    width: 100% !important;
-    max-width: 100% !important;
+    order: 0 !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding: 0.15rem 0.35rem !important;
+  }
+
+  .search-bar input {
+    font-size: 0.8rem !important;
+    padding: 0.32rem 0.4rem !important;
+  }
+
+  .top-ghost-btn {
+    padding: 0.4rem 0.48rem !important;
+  }
+
+  .user-profile-pill {
+    padding: 0.2rem !important;
   }
 
   .sidebar {
@@ -1722,23 +1760,59 @@ input:focus, select:focus, textarea:focus {
     flex-direction: column !important;
   }
 
+  /* Pasos ARRIBA -> Visor 3D CENTRO -> Botones 360/FIT/IA ABAJO */
   .viewer-inner-layout {
-    flex-direction: column-reverse !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.75rem !important;
   }
 
   .thumbs-vertical {
+    display: flex !important;
     flex-direction: row !important;
-    overflow-x: auto;
-    width: 100%;
-    padding-bottom: 0.35rem;
+    overflow-x: auto !important;
+    gap: 0.45rem !important;
+    width: 100% !important;
+    padding-bottom: 0.35rem !important;
+    -webkit-overflow-scrolling: touch;
   }
 
-  .viewer-canvas,
+  .thumb-step-btn {
+    flex: 0 0 auto !important;
+    padding: 0.48rem 0.85rem !important;
+  }
+
   #model-3d-box,
   #room-box {
-    width: 100% !important;
-    height: 270px !important;
-    min-height: 250px !important;
+    min-height: 290px !important;
+    height: 300px !important;
+  }
+
+  .viewer-bottom-circles {
+    margin-top: 0.85rem !important;
+    padding-top: 0.65rem !important;
+    border-top: 1px solid var(--border-color);
+    justify-content: space-between !important;
+    gap: 0.35rem !important;
+  }
+
+  .circle-tool {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 0.72rem !important;
+  }
+
+  .ar-dock-items {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ar-chip {
+    flex: 0 0 auto !important;
   }
 
   .wiki-ask-row,
