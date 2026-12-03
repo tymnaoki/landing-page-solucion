@@ -1,196 +1,395 @@
-/* EZASSEMBLY - Desbloqueo de muebles por PDF
-   Una cuenta nueva empieza sin muebles (Proyectos y Catálogo vacíos).
-   Al cargar un PDF y detectar el nombre de un mueble, ese mueble se desbloquea
-   y se guarda por cuenta en localStorage (clave ez_unlock_<correo>). */
-
-/* ---- API pública (disponible antes de DOMContentLoaded, la usa extras.js) ---- */
-window.EZDesbloqueo = (function () {
-  const PREFIJO = 'ez_unlock_';
-  const GUIA_VIEWS = ['view-guia3d', 'view-audioguia', 'view-herrajes', 'view-preparacion', 'view-ar', 'view-ia', 'view-piezas'];
-
-  const store = {
-    get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } },
-    set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  };
-  const compacto = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-  const correo = () => store.get('ez_session', null);
-  const clave = () => (correo() ? PREFIJO + correo() : null);
-  const desbloqueados = () => { const k = clave(); return k ? store.get(k, []) : []; };
-  const estaDesbloqueado = id => desbloqueados().includes(id);
-
-  /* Catálogo leído de las tarjetas del HTML: { id: 'm1', nombre: 'Escritorio Nórdico', card } */
-  function catalogo() {
-    return [...document.querySelectorAll('.catalog-item-card[data-mueble]')].map(c => ({
-      id: c.dataset.mueble, nombre: c.querySelector('h3').textContent.trim(), card: c
-    }));
-  }
-
-  /* Detecta por texto del PDF; si no hay texto legible, usa el nombre del archivo */
-  function detectar(texto, nombreArchivo) {
-    const cat = catalogo();
-    const t = compacto(texto);
-    let hit = t ? cat.filter(m => t.includes(compacto(m.nombre))) : [];
-    if (!hit.length) { const f = compacto(nombreArchivo); hit = cat.filter(m => f.includes(compacto(m.nombre))); }
-    return hit.map(m => ({ id: m.id, nombre: m.nombre }));
-  }
-
-  function registrar(texto, nombreArchivo) {
-    const detectados = detectar(texto, nombreArchivo);
-    const k = clave();
-    const nuevos = [];
-    if (k) {
-      const act = store.get(k, []);
-      detectados.forEach(d => { if (!act.includes(d.id)) { act.push(d.id); nuevos.push(d); } });
-      store.set(k, act);
-    }
-    aplicar();
-    return { detectados, nuevos };
-  }
-
-  function abrirGuia(id) {
-    const m = catalogo().find(x => x.id === id);
-    if (!m || !estaDesbloqueado(id)) return;
-    m.card.click(); // carga el mueble (main.js) y abre su ficha
-    const nav = document.querySelector('.nav-item[data-view="view-guia3d"]');
-    if (nav) nav.click();
-  }
-
-  /* ---- UI: se actualiza según la cuenta activa ---- */
-  function aplicar() {
-    const abiertos = desbloqueados();
-    const cat = catalogo();
-
-    cat.forEach(m => m.card.classList.toggle('locked-card', !abiertos.includes(m.id)));
-
-    const vacio = abiertos.length === 0;
-    ['view-catalogo', 'view-proyectos'].forEach(id => {
-      const v = document.getElementById(id);
-      if (v) v.classList.toggle('is-empty', vacio);
-    });
-
-    document.querySelectorAll('.nav-item, .mob-nav-btn').forEach(b => {
-      if (GUIA_VIEWS.includes(b.dataset.view)) b.classList.toggle('nav-locked', vacio);
-    });
-
-    if (window.EZIA && window.EZIA.listo) window.EZIA.refresh();
-
-    /* Si todas las opciones de un grupo del menú están ocultas, se oculta también el título del grupo */
-    document.querySelectorAll('.sidebar .nav-group').forEach(g => {
-      const items = g.querySelectorAll('.nav-item');
-      if (items.length) g.classList.toggle('nav-locked', [...items].every(b => b.classList.contains('nav-locked')));
-    });
-
-    pintarChips(cat, abiertos);
-    marcarFicha(abiertos);
-    pintarCodigos(cat, abiertos);
-    if (window.EZ_AR) window.EZ_AR.refresh(abiertos);
-  }
-
-  /* Línea "Códigos de manual" de Piezas y herrajes: solo muebles desbloqueados; oculta si no hay ninguno */
-  function pintarCodigos(cat, abiertos) {
-    const sub = document.querySelector('#view-piezas .subtitle');
-    if (!sub) return;
-    const lista = cat.filter(m => abiertos.includes(m.id)).map(m => `EZ-100${m.id.replace(/\D/g, '')} (${m.nombre})`);
-    sub.textContent = lista.length ? 'Códigos de manual para el buscador: ' + lista.join(' · ') : '';
-    sub.classList.toggle('hidden', !lista.length);
-  }
-
-  function pintarChips(cat, abiertos) {
-    const box = document.getElementById('proy-chips');
-    if (!box) return;
-    box.innerHTML = '';
-    cat.filter(m => abiertos.includes(m.id)).forEach(m => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cat-pill';
-      b.dataset.id = m.id;
-      b.textContent = m.nombre;
-      b.addEventListener('click', () => m.card.click());
-      box.appendChild(b);
-    });
-    marcarChips();
-  }
-
-  function nombreFicha() { const t = document.getElementById('ficha-title'); return t ? t.textContent.trim() : ''; }
-  function marcarChips() {
-    const actual = nombreFicha();
-    document.querySelectorAll('#proy-chips .cat-pill').forEach(b => b.classList.toggle('active', b.textContent === actual));
-  }
-  function marcarFicha(abiertos) {
-    const v = document.getElementById('view-proyectos');
-    if (!v) return;
-    const actual = catalogo().find(m => m.nombre === nombreFicha());
-    v.classList.toggle('no-ficha', !(actual && abiertos.includes(actual.id)));
-    marcarChips();
-  }
-
-  return { detectar, registrar, abrirGuia, aplicar, estaDesbloqueado, desbloqueados, GUIA_VIEWS };
-})();
-
-/* ---- Inicio (después de extras.js, cuando ya existen la sesión y el overlay de login) ---- */
+/* =========================================================
+   EZASSEMBLY - LOGIN / REGISTRO CON VERIFICACION Y DESBLOQUEO
+   (Catálogo y Proyectos vacíos hasta subir PDF o texto)
+========================================================= */
 document.addEventListener('DOMContentLoaded', () => {
-  const E = window.EZDesbloqueo;
-  const $ = s => document.querySelector(s);
-  const irACargar = () => $('#go-cargar').click();
-  const modal = (t, h) => { $('#modal-title').textContent = t; $('#modal-body').innerHTML = h; $('#modal-overlay').classList.remove('hidden'); };
-  const cerrar = () => $('#modal-overlay').classList.add('hidden');
+  'use strict';
 
-  /* Limpieza: borra desbloqueos de cuentas que ya no existen (p. ej. cuenta eliminada) */
-  try {
-    const usuarios = JSON.parse(localStorage.getItem('ez_users')) || {};
-    Object.keys(localStorage).filter(k => (k.startsWith('ez_unlock_') || k.startsWith('ez_iaon_'))).forEach(k => {
-      if (!usuarios[k.replace(/^ez_(unlock|iaon)_/, '')]) localStorage.removeItem(k);
+  const USERS_KEY = 'ez_users_db_v1';
+  const SESSION_KEY = 'ez_active_session_v1';
+  const UNLOCK_KEY = 'ez_unlocked_muebles_v1';
+
+  const loadJSON = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch (e) { return def; } };
+  const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  let users = loadJSON(USERS_KEY, {});
+  let session = loadJSON(SESSION_KEY, null);
+  let unlocked = loadJSON(UNLOCK_KEY, []);
+  let pendingUser = null;
+  let verifyCode = '';
+
+  const MUEBLE_KEYWORDS = [
+    { id: 'm1', keys: ['escritorio', 'nordico', 'nórdico', 'mesa de trabajo', 'desk', 'ez-104', 'm1'] },
+    { id: 'm2', keys: ['estante', 'librero', 'repisa', 'vertical', 'shelf', 'm2'] },
+    { id: 'm3', keys: ['mesa de centro', 'mesa', 'centro', 'nogal', 'coffee', 'm3'] },
+    { id: 'm4', keys: ['comoda', 'cómoda', 'cajon', 'cajones', 'gavetero', 'ez-208', 'm4'] }
+  ];
+
+  function detectMueble(rawText) {
+    const t = (rawText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (!t.trim()) return null;
+    for (const item of MUEBLE_KEYWORDS) {
+      if (item.keys.some(k => t.includes(k.normalize('NFD').replace(/[\u0300-\u036f]/g, '')))) return item.id;
+    }
+    return null;
+  }
+
+  /* ---------------------------------------------------------
+     1. PANTALLA DE LOGIN / REGISTRO + CODIGO DE VERIFICACION
+  --------------------------------------------------------- */
+  const authScreen = document.createElement('div');
+  authScreen.id = 'ez-auth-screen';
+  authScreen.className = 'auth-screen';
+  authScreen.innerHTML = `
+    <div class="auth-box">
+      <div class="auth-brand">
+        <span class="brand-logo-box">EZ</span>
+        <div>
+          <strong style="font-size:1.1rem; display:block;">EZASSEMBLY</strong>
+          <small style="color:#64748B;">Asistente de ensamblaje inteligente</small>
+        </div>
+      </div>
+
+      <div id="auth-main-panel">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" data-auth-tab="login">Iniciar sesión</button>
+          <button type="button" class="auth-tab" data-auth-tab="register">Crear cuenta</button>
+        </div>
+
+        <form id="form-login" novalidate>
+          <div class="form-group">
+            <label for="login-email">Correo electrónico</label>
+            <input type="email" id="login-email" placeholder="nombre@correo.com" required />
+          </div>
+          <div class="form-group">
+            <label for="login-pass">Contraseña</label>
+            <input type="password" id="login-pass" placeholder="Tu contraseña" required />
+          </div>
+          <div id="login-err" class="form-error hidden"></div>
+          <button type="submit" class="btn-bright-blue full-width">Entrar a EZASSEMBLY</button>
+        </form>
+
+        <form id="form-register" class="hidden" novalidate>
+          <div class="form-group">
+            <label for="reg-name">Nombre completo</label>
+            <input type="text" id="reg-name" placeholder="Ej. Camila Torres" required />
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Correo electrónico</label>
+            <input type="email" id="reg-email" placeholder="nombre@correo.com" required />
+          </div>
+          <div class="form-group">
+            <label for="reg-pass">Contraseña (mínimo 6 caracteres)</label>
+            <input type="password" id="reg-pass" placeholder="Crea una contraseña" required />
+          </div>
+          <div id="reg-err" class="form-error hidden"></div>
+          <button type="submit" class="btn-bright-blue full-width">Registrarme y enviar código</button>
+        </form>
+      </div>
+
+      <div id="auth-verify-panel" class="hidden">
+        <h2>Verifica tu correo</h2>
+        <p class="subtitle" id="verify-subtitle" style="margin:0.35rem 0 0.85rem;">Enviamos un código de 6 dígitos a tu correo.</p>
+        <div class="demo-code-pill">
+          <span>Código enviado: <strong id="demo-code-text">000000</strong></span>
+          <button type="button" id="btn-autofill-code" style="color:#0077FF; font-weight:700;">Autocompletar</button>
+        </div>
+        <div class="code-inputs" id="verify-digits">
+          <input type="text" maxlength="1" inputmode="numeric" />
+          <input type="text" maxlength="1" inputmode="numeric" />
+          <input type="text" maxlength="1" inputmode="numeric" />
+          <input type="text" maxlength="1" inputmode="numeric" />
+          <input type="text" maxlength="1" inputmode="numeric" />
+          <input type="text" maxlength="1" inputmode="numeric" />
+        </div>
+        <div id="verify-err" class="form-error hidden"></div>
+        <button type="button" id="btn-confirm-code" class="btn-bright-blue full-width">Verificar y entrar</button>
+        <div style="display:flex; justify-content:space-between; margin-top:0.85rem; font-size:0.84rem;">
+          <button type="button" id="btn-resend-code" style="color:#0077FF; font-weight:600;">Reenviar código</button>
+          <button type="button" id="btn-back-auth" style="color:#64748B;">Cambiar correo</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(authScreen);
+
+  function applyUserSession(user) {
+    session = { email: user.email };
+    saveJSON(SESSION_KEY, session);
+    const app = window.EZ_APP;
+    if (app) {
+      app.userProfile.fullName = user.fullName;
+      app.userProfile.name = user.fullName.split(' ')[0];
+      app.userProfile.email = user.email;
+      app.saveProfileToStorage();
+    }
+    authScreen.classList.add('hidden');
+  }
+
+  if (session && users[session.email]?.verified) {
+    applyUserSession(users[session.email]);
+  }
+
+  authScreen.querySelectorAll('.auth-tab').forEach(tab => tab.addEventListener('click', () => {
+    authScreen.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const isLogin = tab.dataset.authTab === 'login';
+    document.getElementById('form-login').classList.toggle('hidden', !isLogin);
+    document.getElementById('form-register').classList.toggle('hidden', isLogin);
+  }));
+
+  document.getElementById('form-login').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value.trim().toLowerCase();
+    const pass = document.getElementById('login-pass').value;
+    const err = document.getElementById('login-err');
+    const u = users[email];
+    if (!u || u.pass !== pass) {
+      err.textContent = 'Correo o contraseña incorrectos.';
+      err.classList.remove('hidden');
+      return;
+    }
+    err.classList.add('hidden');
+    if (!u.verified) { startVerification(u); return; }
+    applyUserSession(u);
+  });
+
+  document.getElementById('form-register').addEventListener('submit', e => {
+    e.preventDefault();
+    const fullName = document.getElementById('reg-name').value.trim();
+    const email = document.getElementById('reg-email').value.trim().toLowerCase();
+    const pass = document.getElementById('reg-pass').value;
+    const err = document.getElementById('reg-err');
+    if (fullName.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || pass.length < 6) {
+      err.textContent = 'Completa tu nombre, un correo válido y una contraseña de al menos 6 caracteres.';
+      err.classList.remove('hidden');
+      return;
+    }
+    if (users[email]?.verified) {
+      err.textContent = 'Ese correo ya está registrado. Inicia sesión.';
+      err.classList.remove('hidden');
+      return;
+    }
+    err.classList.add('hidden');
+    users[email] = { fullName, email, pass, verified: false };
+    saveJSON(USERS_KEY, users);
+    startVerification(users[email]);
+  });
+
+  const digitInputs = [...document.querySelectorAll('#verify-digits input')];
+  digitInputs.forEach((inp, idx) => {
+    inp.addEventListener('input', () => {
+      inp.value = inp.value.replace(/\D/g, '').slice(0, 1);
+      if (inp.value && digitInputs[idx + 1]) digitInputs[idx + 1].focus();
     });
-  } catch (e) {}
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && !inp.value && digitInputs[idx - 1]) digitInputs[idx - 1].focus();
+    });
+  });
 
-  /* Estados vacíos */
-  const vacioHtml = (titulo, texto) => `<div class="surface-card empty-state"><h2>${titulo}</h2><p class="subtitle">${texto}</p>
-    <button type="button" class="btn-bright-blue empty-go">Cargar instrucciones</button></div>`;
-  const cat = $('#view-catalogo'), proy = $('#view-proyectos');
-  cat.insertAdjacentHTML('beforeend', vacioHtml('Tu catálogo está vacío', 'Carga el PDF de instrucciones de un mueble. Cuando reconozcamos su nombre, aparecerá aquí.'));
-  proy.querySelector('h1').insertAdjacentHTML('afterend', '<div class="filter-row" id="proy-chips"></div>');
-  proy.insertAdjacentHTML('beforeend', vacioHtml('Aún no tienes proyectos', 'Carga el PDF de instrucciones de un mueble para desbloquearlo y empezar a armarlo.')
-    + '<p class="subtitle ficha-hint">Elige uno de tus muebles desbloqueados para ver su ficha.</p>');
-  document.querySelectorAll('.empty-go').forEach(b => b.addEventListener('click', irACargar));
+  function startVerification(u) {
+    pendingUser = u;
+    verifyCode = String(Math.floor(100000 + Math.random() * 900000));
+    document.getElementById('verify-subtitle').textContent = `Enviamos un código de 6 dígitos a ${u.email}.`;
+    document.getElementById('demo-code-text').textContent = verifyCode;
+    digitInputs.forEach(i => { i.value = ''; });
+    document.getElementById('verify-err').classList.add('hidden');
+    document.getElementById('auth-main-panel').classList.add('hidden');
+    document.getElementById('auth-verify-panel').classList.remove('hidden');
+    digitInputs[0]?.focus();
+  }
 
-  /* Bloqueos (fase de captura: se ejecuta antes que los manejadores de main.js) */
-  document.addEventListener('click', (e) => {
-    /* 1) Tarjeta de un mueble que todavía no se desbloqueó (también cuando entra por búsqueda EZ-xxxx o QR) */
-    const card = e.target.closest('.catalog-item-card[data-mueble]');
-    if (card && !E.estaDesbloqueado(card.dataset.mueble)) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      modal('Mueble bloqueado', `<p>Ese mueble aún no está desbloqueado. Carga su PDF de instrucciones para activarlo.</p>
-        <div class="modal-actions"><button type="button" class="soft-back-btn" id="bl-no">Cerrar</button><button type="button" class="btn-bright-blue" id="bl-go">Cargar instrucciones</button></div>`);
-      $('#bl-no').onclick = cerrar; $('#bl-go').onclick = () => { cerrar(); irACargar(); };
+  document.getElementById('btn-autofill-code').addEventListener('click', () => {
+    verifyCode.split('').forEach((d, i) => { if (digitInputs[i]) digitInputs[i].value = d; });
+  });
+  document.getElementById('btn-resend-code').addEventListener('click', () => {
+    if (pendingUser) startVerification(pendingUser);
+  });
+  document.getElementById('btn-back-auth').addEventListener('click', () => {
+    document.getElementById('auth-verify-panel').classList.add('hidden');
+    document.getElementById('auth-main-panel').classList.remove('hidden');
+  });
+  document.getElementById('btn-confirm-code').addEventListener('click', () => {
+    const typed = digitInputs.map(i => i.value).join('');
+    const err = document.getElementById('verify-err');
+    if (typed !== verifyCode || !pendingUser) {
+      err.textContent = 'El código ingresado no coincide. Revisa los 6 dígitos.';
+      err.classList.remove('hidden');
       return;
     }
+    err.classList.add('hidden');
+    pendingUser.verified = true;
+    users[pendingUser.email] = pendingUser;
+    saveJSON(USERS_KEY, users);
+    applyUserSession(pendingUser);
+  });
 
-    /* 2) Opciones de la guía: necesitan al menos un mueble desbloqueado */
-    const el = e.target.closest('[data-view]');
-    if (!el || !E.GUIA_VIEWS.includes(el.dataset.view)) return;
-    const abiertos = E.desbloqueados();
-    if (!abiertos.length) {
-      e.stopImmediatePropagation(); e.preventDefault();
-      modal('Primero desbloquea un mueble', `<p>Esta opción se habilita cuando cargas el PDF de instrucciones de tu mueble.</p>
-        <div class="modal-actions"><button type="button" class="soft-back-btn" id="bl-no">Ahora no</button><button type="button" class="btn-bright-blue" id="bl-go">Cargar instrucciones</button></div>`);
-      $('#bl-no').onclick = cerrar; $('#bl-go').onclick = () => { cerrar(); irACargar(); };
-      return;
+  document.getElementById('btn-logout-profile')?.addEventListener('click', () => {
+    session = null;
+    saveJSON(SESSION_KEY, null);
+    document.getElementById('auth-verify-panel').classList.add('hidden');
+    document.getElementById('auth-main-panel').classList.remove('hidden');
+    authScreen.classList.remove('hidden');
+  });
+
+  /* ---------------------------------------------------------
+     2. BLOQUEO DE CATALOGO Y PROYECTOS HASTA DESBLOQUEAR MUEBLE
+  --------------------------------------------------------- */
+  const catSec = document.getElementById('view-catalogo');
+  const projSec = document.getElementById('view-proyectos');
+
+  const catLocked = document.createElement('div');
+  catLocked.className = 'locked-empty-card';
+  catLocked.innerHTML = `
+    <h2>Aún no has desbloqueado muebles</h2>
+    <p>Tu catálogo está vacío. Sube el manual en PDF o escribe el nombre/descripción de tu mueble para desbloquear su ficha técnica y guía 3D.</p>
+    <button type="button" class="btn-bright-blue" data-view="view-cargar">Cargar instrucciones ahora</button>
+  `;
+  catSec?.appendChild(catLocked);
+
+  const projLocked = document.createElement('div');
+  projLocked.className = 'locked-empty-card';
+  projLocked.innerHTML = `
+    <h2>Sin proyecto cargado</h2>
+    <p>Carga un manual PDF o agrégalo en texto para abrir el proyecto de tu mueble.</p>
+    <button type="button" class="btn-bright-blue" data-view="view-cargar">Ir a Cargar Instrucciones</button>
+  `;
+  projSec?.appendChild(projLocked);
+
+  const projBanner = document.createElement('div');
+  projBanner.className = 'unlocked-bar';
+  projBanner.innerHTML = `
+    <span id="unlocked-status-text">Muebles desbloqueados: 0</span>
+    <button type="button" class="soft-back-btn" style="width:auto; padding:0.4rem 0.85rem;" data-view="view-cargar">+ Cargar otro mueble</button>
+  `;
+  const fichaGrid = projSec?.querySelector('.ficha-split-grid');
+  if (projSec && fichaGrid) projSec.insertBefore(projBanner, fichaGrid);
+
+  function refreshLockedViews() {
+    const hasAny = unlocked.length > 0;
+    const filterRow = catSec?.querySelector('.filter-row');
+    const catGrid = catSec?.querySelector('.catalog-grid-4');
+
+    if (filterRow) filterRow.classList.toggle('hidden', !hasAny);
+    if (catGrid) catGrid.classList.toggle('hidden', !hasAny);
+    catLocked.classList.toggle('hidden', hasAny);
+
+    catSec?.querySelectorAll('.catalog-item-card').forEach(card => {
+      const ok = unlocked.includes(card.dataset.mueble);
+      card.dataset.locked = ok ? '0' : '1';
+      card.style.display = ok ? 'block' : 'none';
+    });
+
+    if (fichaGrid) fichaGrid.classList.toggle('hidden', !hasAny);
+    projBanner.classList.toggle('hidden', !hasAny);
+    projLocked.classList.toggle('hidden', hasAny);
+
+    const names = unlocked.map(id => window.EZ_APP?.MUEBLES_DB[id]?.nombre).filter(Boolean);
+    const st = document.getElementById('unlocked-status-text');
+    if (st) st.textContent = `Desbloqueados (${unlocked.length}/4): ${names.join(', ')}`;
+  }
+
+  function unlockMueble(id, sourceLabel) {
+    const app = window.EZ_APP;
+    if (!app || !app.MUEBLES_DB[id]) return;
+    if (!unlocked.includes(id)) {
+      unlocked.push(id);
+      saveJSON(UNLOCK_KEY, unlocked);
     }
-    /* Si el mueble cargado en la guía no es uno desbloqueado, carga el primero que sí lo es */
-    const actual = [...document.querySelectorAll('.catalog-item-card[data-mueble]')].find(c => c.querySelector('h3').textContent.trim() === $('#ficha-title').textContent.trim());
-    if (!actual || !abiertos.includes(actual.dataset.mueble)) {
-      const primero = document.querySelector(`.catalog-item-card[data-mueble="${abiertos[0]}"]`);
-      if (primero) primero.click();
-    }
-  }, true);
+    refreshLockedViews();
+    app.selectMueble(id);
+    window.EZ_EXTRAS?.syncAll?.();
+    app.navigateTo('view-proyectos');
+    app.openModal('MUEBLE DESBLOQUEADO', `
+      <p class="subtitle">Se reconoció <strong>${app.MUEBLES_DB[id].nombre}</strong> desde ${sourceLabel} y ya está disponible en tu Catálogo y Proyectos.</p>
+    `);
+  }
 
-  /* Mantener la ficha y los chips al día cuando cambia el mueble cargado */
-  new MutationObserver(() => E.aplicar()).observe($('#ficha-title'), { childList: true, characterData: true, subtree: true });
+  /* ---------------------------------------------------------
+     3. REEMPLAZAR "INSERTAR PDF" Y "AGREGAR EN TEXTO"
+  --------------------------------------------------------- */
+  function replaceBtn(id, handler) {
+    const old = document.getElementById(id);
+    if (!old) return;
+    const clone = old.cloneNode(true);
+    old.parentNode.replaceChild(clone, old);
+    clone.addEventListener('click', handler);
+  }
 
-  /* Cambio de cuenta: login / registro / cierre de sesión (el overlay de acceso se oculta o muestra) */
-  const authEl = document.querySelector('.auth-overlay');
-  if (authEl) new MutationObserver(() => E.aplicar()).observe(authEl, { attributes: true, attributeFilter: ['class'] });
+  replaceBtn('btn-upload-pdf', () => {
+    const app = window.EZ_APP;
+    app.openModal('INSERTAR MANUAL PDF', `
+      <p class="subtitle">Selecciona el archivo PDF de tu mueble (el nombre o contenido del PDF desbloqueará el mueble correspondiente):</p>
+      <input type="file" id="real-pdf-input" accept=".pdf,application/pdf" style="margin:0.85rem 0; width:100%;" />
+      <div id="pdf-detect-msg" class="form-error hidden"></div>
+      <button type="button" class="btn-bright-blue full-width" id="btn-process-real-pdf">Procesar PDF</button>
+    `);
+    setTimeout(() => {
+      document.getElementById('btn-process-real-pdf')?.addEventListener('click', async () => {
+        const file = document.getElementById('real-pdf-input')?.files?.[0];
+        const msg = document.getElementById('pdf-detect-msg');
+        if (!file) {
+          msg.textContent = 'Primero selecciona un archivo PDF.';
+          msg.classList.remove('hidden');
+          return;
+        }
+        let textPool = file.name;
+        try {
+          const buf = await file.slice(0, 120000).arrayBuffer();
+          textPool += ' ' + new TextDecoder('latin1').decode(buf);
+        } catch (e) {}
+        const foundId = detectMueble(textPool);
+        if (!foundId) {
+          msg.textContent = 'No se identificó el mueble en ese PDF. Asegúrate de que mencione Escritorio Nórdico, Estante Vertical, Mesa de Centro o Cómoda 6 Cajones.';
+          msg.classList.remove('hidden');
+          return;
+        }
+        app.closeModal();
+        unlockMueble(foundId, `el PDF "${file.name}"`);
+      });
+    }, 30);
+  });
 
-  E.aplicar();
+  replaceBtn('btn-upload-text', () => {
+    const app = window.EZ_APP;
+    app.openModal('AGREGAR EN TEXTO', `
+      <p class="subtitle">Escribe el nombre o las instrucciones de tu mueble (ej. "Escritorio Nórdico", "Estante Vertical", "Mesa de Centro" o "Cómoda 6 Cajones"):</p>
+      <textarea id="manual-text-input" rows="4" placeholder="Escribe aquí el nombre o descripción del mueble..." style="width:100%; margin:0.8rem 0; padding:0.7rem; border-radius:10px; border:1px solid var(--border-color);"></textarea>
+      <div id="text-detect-msg" class="form-error hidden"></div>
+      <button type="button" class="btn-bright-blue full-width" id="btn-process-text">Identificar y desbloquear</button>
+    `);
+    setTimeout(() => {
+      document.getElementById('btn-process-text')?.addEventListener('click', () => {
+        const val = document.getElementById('manual-text-input')?.value || '';
+        const msg = document.getElementById('text-detect-msg');
+        const foundId = detectMueble(val);
+        if (!foundId) {
+          msg.textContent = 'No reconocimos ese mueble. Prueba indicando Escritorio Nórdico, Estante Vertical, Mesa de Centro o Cómoda 6 Cajones.';
+          msg.classList.remove('hidden');
+          return;
+        }
+        app.closeModal();
+        unlockMueble(foundId, 'texto manual');
+      });
+    }, 30);
+  });
+
+  // Filtrado del catalogo respetando solo los muebles desbloqueados
+  document.querySelectorAll('.cat-pill[data-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.filter;
+      catSec?.querySelectorAll('.catalog-item-card').forEach(card => {
+        const isUnlocked = card.dataset.locked === '0';
+        const matchCat = f === 'todos' || card.dataset.category === f;
+        card.style.display = (isUnlocked && matchCat) ? 'block' : 'none';
+      });
+    });
+  });
+
+  // Garantizar que el mueble activo pertenezca a los desbloqueados
+  if (unlocked.length && window.EZ_APP && !unlocked.includes(window.EZ_APP.state.currentMuebleId)) {
+    window.EZ_APP.selectMueble(unlocked[0]);
+  }
+  refreshLockedViews();
+  window.EZ_UNLOCK = { unlocked, unlockMueble, detectMueble };
 });
