@@ -5,7 +5,7 @@
   const BOX_ID = "model-3d-box";
   let scene, camera, renderer, rootGroup, furnitureGroup, highlightMesh;
   let isDragging = false, prevX = 0, prevY = 0;
-  let rotX = 0.28, rotY = -0.52, zoomDist = 5.4;
+  let rotX = 0.28, rotY = -0.52, zoomDist = 5.2;
   let autoRotate = false, wireMode = false, currentStepIdx = 0;
   let hudEl, containerEl, resizeObserver;
 
@@ -19,7 +19,7 @@
       w = parentW > 60 ? parentW : (window.innerWidth <= 768 ? Math.max(260, window.innerWidth - 48) : 480);
     }
     if (h < 40) {
-      h = window.innerWidth <= 768 ? 300 : 380;
+      h = window.innerWidth <= 768 ? 290 : 380;
     }
     return { w, h };
   }
@@ -43,7 +43,16 @@
     containerEl = document.getElementById(BOX_ID);
     if (!containerEl || typeof THREE === "undefined") return;
 
-    containerEl.querySelectorAll("img, .img-slot-box, canvas, .v3d-hud").forEach((n) => n.remove());
+    // Si ya existe un canvas creado por otro script, solo aseguremos su tamaño
+    const existingCanvas = containerEl.querySelector("canvas");
+    if (existingCanvas && !renderer) {
+      existingCanvas.style.width = "100%";
+      existingCanvas.style.height = "100%";
+      existingCanvas.style.display = "block";
+      return;
+    }
+
+    containerEl.querySelectorAll("img, .img-slot-box").forEach((n) => n.remove());
 
     const { w, h } = getBoxSize(containerEl);
     scene = new THREE.Scene();
@@ -60,7 +69,7 @@
     renderer.domElement.style.display = "block";
     containerEl.appendChild(renderer.domElement);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.78);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.8);
     scene.add(ambient);
     const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
     keyLight.position.set(4, 7, 5);
@@ -81,10 +90,13 @@
     buildFurnitureById(getCurrentMuebleId());
     applyStepVisual(0);
 
-    hudEl = document.createElement("div");
-    hudEl.className = "v3d-hud";
-    hudEl.textContent = "Arrastra para rotar · Rueda para zoom · Toca 360 o 3D";
-    containerEl.appendChild(hudEl);
+    hudEl = containerEl.querySelector(".v3d-hud");
+    if (!hudEl) {
+      hudEl = document.createElement("div");
+      hudEl.className = "v3d-hud";
+      hudEl.textContent = "Arrastra para rotar · Rueda para zoom · Toca 360 o 3D";
+      containerEl.appendChild(hudEl);
+    }
 
     bindEvents();
 
@@ -119,6 +131,7 @@
   }
 
   function buildFurnitureById(id) {
+    if (!furnitureGroup || !rootGroup) return;
     while (furnitureGroup.children.length > 0) {
       furnitureGroup.remove(furnitureGroup.children[0]);
     }
@@ -157,19 +170,19 @@
     const size = new THREE.Vector3();
     box3.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z) || 2;
-    const scale = 2.5 / maxDim;
+    const scale = 2.4 / maxDim;
     furnitureGroup.scale.setScalar(scale);
 
     const center = new THREE.Vector3();
     box3.getCenter(center);
     furnitureGroup.position.sub(center.multiplyScalar(scale));
-    furnitureGroup.position.y += 0.1;
+    furnitureGroup.position.y += 0.08;
 
     if (highlightMesh) {
       rootGroup.remove(highlightMesh);
       highlightMesh = null;
     }
-    const wireGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(2.6, 1.8, 1.4));
+    const wireGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(2.5, 1.7, 1.3));
     highlightMesh = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x0077ff }));
     highlightMesh.position.copy(furnitureGroup.position);
     rootGroup.add(highlightMesh);
@@ -210,7 +223,7 @@
       if (rotBtn) rotBtn.classList.remove("active");
       prevX = e.clientX;
       prevY = e.clientY;
-      dom.setPointerCapture(e.pointerId);
+      try { dom.setPointerCapture(e.pointerId); } catch (_) {}
     });
 
     dom.addEventListener("pointermove", (e) => {
@@ -237,7 +250,7 @@
     const fitBtn = document.getElementById("btn-fit-view");
     if (fitBtn) {
       fitBtn.addEventListener("click", () => {
-        rotX = 0.28; rotY = -0.52; zoomDist = 5.4; autoRotate = false;
+        rotX = 0.28; rotY = -0.52; zoomDist = 5.2; autoRotate = false;
         updateCamera();
         document.querySelectorAll("#view-guia3d .circle-tool").forEach((b) => b.classList.remove("active"));
         fitBtn.classList.add("active");
@@ -290,8 +303,7 @@
       if (stepBtn && stepBtn.dataset.step !== undefined) {
         applyStepVisual(parseInt(stepBtn.dataset.step, 10) || 0);
       }
-      const navBtn = e.target.closest("[data-view='view-guia3d']");
-      if (navBtn) {
+      if (e.target.closest("[data-view='view-guia3d']")) {
         buildFurnitureById(getCurrentMuebleId());
         applyStepVisual(0);
         setTimeout(resizeRenderer, 60);
@@ -313,8 +325,8 @@
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(init3D, 80));
+    document.addEventListener("DOMContentLoaded", () => setTimeout(init3D, 90));
   } else {
-    setTimeout(init3D, 80);
+    setTimeout(init3D, 90);
   }
 })();
