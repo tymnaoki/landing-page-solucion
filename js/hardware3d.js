@@ -5,17 +5,18 @@
   const miniRenderers = [];
   let compareScene, compareCamera, compareRenderer, compareGroup, compareContainer;
   let cmpYaw = 0.55, cmpPitch = 0.42, cmpDist = 4.6, cmpDragging = false, prevX = 0, prevY = 0;
+  let isRendering = false, viewObserver;
 
   function getStageSize(el, fallbackW, fallbackH) {
     if (!el) return { w: fallbackW, h: fallbackH };
     const rect = el.getBoundingClientRect();
     let w = Math.round(rect.width) || el.clientWidth || 0;
     let h = Math.round(rect.height) || el.clientHeight || 0;
-    if (w < 30) {
+    if (w < 40) {
       const parentW = el.parentElement ? el.parentElement.clientWidth : 0;
-      w = parentW > 40 ? parentW : (window.innerWidth <= 768 ? Math.max(240, window.innerWidth - 64) : fallbackW);
+      w = parentW > 60 ? parentW : (window.innerWidth <= 768 ? Math.max(220, window.innerWidth - 64) : fallbackW);
     }
-    if (h < 30) {
+    if (h < 40) {
       h = fallbackH;
     }
     return { w, h };
@@ -56,20 +57,21 @@
       g.add(b);
     }
 
-    const s = scaleFactor || 1;
-    g.scale.setScalar(s);
+    g.scale.setScalar(scaleFactor || 1);
     return g;
+  }
+
+  function cleanBrokenImages() {
+    document.querySelectorAll("#view-herrajes img, #view-piezas img").forEach((img) => {
+      if (!img.getAttribute("src") || !img.complete || img.naturalWidth === 0) {
+        img.remove();
+      }
+    });
   }
 
   function renderMiniStages() {
     if (typeof THREE === "undefined") return;
-
-    // Limpia imágenes rotas huérfanas dentro de tarjetas de herrajes
-    document.querySelectorAll("#view-herrajes img").forEach((img) => {
-      if (!img.complete || img.naturalWidth === 0) {
-        img.remove();
-      }
-    });
+    cleanBrokenImages();
 
     while (miniRenderers.length > 0) {
       const item = miniRenderers.pop();
@@ -83,8 +85,12 @@
       } catch (_) {}
     }
 
-    const stages = document.querySelectorAll(".hw-3d-stage, .part-thumb");
+    const stages = document.querySelectorAll("#view-herrajes .hw-3d-stage, #view-piezas .part-thumb");
     stages.forEach((stage, idx) => {
+      stage.style.display = "block";
+      stage.style.minHeight = "140px";
+      stage.style.height = "140px";
+      stage.style.width = "100%";
       stage.querySelectorAll("img, .img-slot-box, canvas").forEach((n) => n.remove());
 
       const { w, h } = getStageSize(stage, 240, 140);
@@ -149,9 +155,13 @@
 
   function initOrResizeCompareStage() {
     if (typeof THREE === "undefined") return;
-    const stage = document.querySelector(".hw-compare-stage, .part-detail-stage");
+    const stage = document.querySelector("#view-herrajes .hw-compare-stage, #view-piezas .part-detail-stage");
     if (!stage) return;
 
+    stage.style.display = "block";
+    stage.style.minHeight = "240px";
+    stage.style.height = "260px";
+    stage.style.width = "100%";
     stage.querySelectorAll("img, .img-slot-box").forEach((n) => n.remove());
     const { w, h } = getStageSize(stage, 480, 260);
 
@@ -216,8 +226,29 @@
   }
 
   function refreshAllHardware3D() {
-    renderMiniStages();
-    initOrResizeCompareStage();
+    if (isRendering) return;
+    isRendering = true;
+    try {
+      renderMiniStages();
+      initOrResizeCompareStage();
+    } finally {
+      setTimeout(() => { isRendering = false; }, 50);
+    }
+  }
+
+  function attachViewObserver() {
+    const hwView = document.getElementById("view-herrajes");
+    if (!hwView || viewObserver || typeof MutationObserver === "undefined") return;
+    viewObserver = new MutationObserver(() => {
+      if (isRendering) return;
+      const hasMissingCanvas = Array.from(hwView.querySelectorAll(".hw-3d-stage, .hw-compare-stage")).some(
+        (el) => !el.querySelector("canvas")
+      );
+      if (hasMissingCanvas || hwView.querySelector("img")) {
+        setTimeout(refreshAllHardware3D, 40);
+      }
+    });
+    viewObserver.observe(hwView, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   }
 
   function animateHardware() {
@@ -238,8 +269,8 @@
       e.target.closest("#herrajes-tabs-row button") ||
       e.target.closest(".hw-card-selectable")
     ) {
-      setTimeout(refreshAllHardware3D, 70);
-      setTimeout(refreshAllHardware3D, 240);
+      setTimeout(refreshAllHardware3D, 80);
+      setTimeout(refreshAllHardware3D, 260);
     }
   });
 
@@ -253,11 +284,13 @@
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
-      setTimeout(refreshAllHardware3D, 140);
+      attachViewObserver();
+      setTimeout(refreshAllHardware3D, 150);
       animateHardware();
     });
   } else {
-    setTimeout(refreshAllHardware3D, 140);
+    attachViewObserver();
+    setTimeout(refreshAllHardware3D, 150);
     animateHardware();
   }
 })();
