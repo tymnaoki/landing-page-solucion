@@ -467,12 +467,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${m}:${s}`;
   }
 
-  function stopSpeechIfActive() {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-  }
-
   function updateTranscriptHighlight() {
     const items = document.querySelectorAll('#audio-steps-list .audio-step-item');
     if (!items.length) return;
@@ -879,6 +873,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   cargarMueble('m1');
 
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sidebar-backdrop';
+  document.body.appendChild(backdrop);
+
+  function setMobileMenu(open) {
+    if (!sidebar) return;
+    sidebar.classList.toggle('open', open);
+    backdrop.classList.toggle('active', open);
+    document.body.style.overflow = open ? 'hidden' : '';
+  }
+
   function switchView(targetId) {
     if (targetId !== 'view-guia3d' && targetId !== 'view-audioguia' && isPlayingAudio) {
       pauseAudioPlayback();
@@ -904,7 +909,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const navTarget = (targetId === 'view-editar-perfil' || targetId === 'view-cambiar-avatar') ? 'view-perfil' : targetId;
     navItems.forEach(btn => btn.classList.toggle('active', btn.dataset.view === navTarget));
     mobBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.view === navTarget));
-    if (sidebar) sidebar.classList.remove('open');
+    setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -922,8 +927,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const btnMenu = document.getElementById('btn-mobile-menu');
   if (btnMenu && sidebar) {
-    btnMenu.addEventListener('click', () => sidebar.classList.toggle('open'));
+    btnMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setMobileMenu(!sidebar.classList.contains('open'));
+    });
   }
+
+  backdrop.addEventListener('click', () => setMobileMenu(false));
 
   // Controles de transformacion de la imagen 3D
   const guiaImgEl = document.getElementById('guia3d-img');
