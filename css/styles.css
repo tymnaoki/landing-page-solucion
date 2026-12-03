@@ -53,7 +53,7 @@ body.font-xlarge { --base-size: 20.5px; --instruction-scale: 1.45; }
 .instruction-body-text .audio-step-item { font-size: calc(0.98rem * var(--instruction-scale)); }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
+html, body { width: 100%; max-width: 100%; overflow-x: clip; }
 body { font-family: 'Inter', sans-serif; background: var(--page-bg); color: var(--text-dark); min-height: 100vh; }
 button, input, select, textarea { font-family: inherit; font-size: 0.95rem; }
 button { cursor: pointer; }
@@ -77,7 +77,7 @@ button { cursor: pointer; }
 .mobile-only { display: none; }
 
 /* Shell y Sidebar */
-.app-shell { display: flex; width: 100%; min-height: calc(100vh - 68px); }
+.app-shell { display: flex; width: 100%; min-height: calc(100vh - 68px); overflow-x: clip; }
 .sidebar { width: 240px; background: var(--card-bg); border-right: 1px solid var(--border-light); padding: 1.25rem 0.85rem; flex-shrink: 0; }
 .sidebar-groups { display: flex; flex-direction: column; gap: 1.25rem; }
 .nav-group { display: flex; flex-direction: column; gap: 0.25rem; }
@@ -88,8 +88,12 @@ button { cursor: pointer; }
 .nav-item:hover { background: var(--soft-blue); color: var(--primary-blue); }
 .nav-item.active { background: var(--soft-blue); color: var(--primary-blue); font-weight: 600; }
 
+/* Backdrop del cajon lateral en movil */
+.sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(5, 38, 65, 0.55); z-index: 90; }
+.sidebar-backdrop.active { display: block; }
+
 /* Main Content */
-.main-content { flex: 1; min-width: 0; padding: 1.75rem 2.25rem; max-width: 1240px; }
+.main-content { flex: 1; min-width: 0; padding: 1.75rem 2.25rem; max-width: 1240px; overflow-x: clip; }
 .view-section { display: none; min-width: 0; }
 .view-section.active { display: block; }
 
@@ -288,7 +292,7 @@ body.high-contrast .step-badge-num { color: #000000; }
   .avatar-circle { width: 26px; height: 26px; font-size: 0.7rem; }
 
   .app-shell { display: block; width: 100%; min-height: calc(100vh - 60px); }
-  .sidebar { display: none; position: fixed; top: 60px; left: 0; bottom: 56px; z-index: 95; width: 245px; }
+  .sidebar { display: none; position: fixed; top: 60px; left: 0; bottom: 56px; z-index: 96; width: 260px; max-width: 82vw; overflow-y: auto; box-shadow: 6px 0 24px rgba(0, 0, 0, 0.25); }
   .sidebar.open { display: flex; }
   .main-content { width: 100%; max-width: 100%; margin-left: 0; padding: 1.1rem 0.9rem 4.75rem; }
   h1 { font-size: 1.45rem; }
@@ -296,6 +300,7 @@ body.high-contrast .step-badge-num { color: #000000; }
   .hero-card-content h2 { font-size: 1.3rem; }
   .hero-card-img { justify-content: center; }
   .hero-card-img img { max-width: 100%; max-height: 180px; }
+  .viewer-main-card, .viewer-inner-layout, .viewer-canvas, #room-box { max-width: 100%; overflow: hidden; }
   .viewer-canvas { height: 270px; min-height: 240px; }
   .home-pills-row, .upload-cards-3, .catalog-grid-4, .hw-grid-3, .form-2col-inputs { grid-template-columns: 1fr; }
   .mobile-bottom-nav { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; bottom: 0; left: 0; right: 0; height: 56px; background: var(--topbar-bg); z-index: 100; }
