@@ -1,801 +1,1123 @@
-/* =========================================================
-   EZASSEMBLY - LOGICA PRINCIPAL Y SINCRONIZACION TOTAL
-========================================================= */
 document.addEventListener('DOMContentLoaded', () => {
-  'use strict';
+  const views = document.querySelectorAll('.view-section');
+  const navItems = document.querySelectorAll('.nav-item');
+  const mobBtns = document.querySelectorAll('.mob-nav-btn');
+  const sidebar = document.getElementById('desktop-sidebar');
 
-  /* ---------------------------------------------------------
-     1. BASE DE DATOS DE MUEBLES (INSTRUCCIONES + HERRAJES PROPIOS)
-  --------------------------------------------------------- */
+  // Base de datos de los 4 muebles con pasos, vistas 360, transcripciones y herrajes compatibles propios
   const MUEBLES_DB = {
     m1: {
-      id: 'm1',
       nombre: 'Escritorio Nórdico',
       subtitulo: 'Estilo moderno - Madera melamina',
       tiempo: '45 minutos',
       dificultad: 'Media',
-      herrajesResumen: 'Tornillos, tarugos, pernos',
+      herrajes: 'Tornillos, tarugos, pernos',
       alto: '75 cm',
       ancho: '120 cm',
       fondo: '60 cm',
-      imagen: '../assets/images/imagen10.png',
-      imagenFallback: 'imagen10.png',
-      pasos: [
-        'Revision de tableros y herrajes: identifica el tablero principal, los 4 soportes de pata y los pernos de union.',
-        'Insercion de tarugos de madera: coloca los tarugos en los cantos laterales de la estructura.',
-        'Fijacion de soportes superiores: atornilla las platinas metalicas debajo del tablero.',
-        'Ensamblaje de patas inclinadas: ajusta cada pata nordica con pernos Allen de 35 mm.',
-        'Colocacion de travesano estabilizador: asegura la barra trasera para evitar balanceo.',
-        'Nivelacion final y prueba: voltea el escritorio entre dos personas y verifica estabilidad.'
-      ],
-      herrajesDetalle: {
-        Tornillos: {
-          seguridad: 'Nivel de seguridad: Alto — Tornillo de rosca gruesa certificado para madera melamina de 18 mm.',
-          items: [
-            { nombre: 'Tornillo Spax 4.0 x 35 mm', badge: 'Compatible', dims: 'Diametro: 4 mm - Largo: 35 mm', uso: 'Fija platinas al tablero superior sin traspasar la melamina.' },
-            { nombre: 'Tornillo Drywall 3.5 x 35 mm', badge: 'Alternativo', dims: 'Diametro: 3.5 mm - Largo: 35 mm', uso: 'Reemplazo temporal de paso fino para travesano inferior.' },
-            { nombre: 'Tornillo Soberbio 5.0 x 40 mm', badge: 'Reforzado', dims: 'Diametro: 5 mm - Largo: 40 mm', uso: 'Mayor agarre estructural en uniones de carga lateral.' }
+      img: '../assets/images/imagen10.png',
+      audioSrc: '',
+      vistas360: {
+        frontal: '../assets/images/imagen10.png',
+        lateral: '../assets/images/imagen10.png',
+        perspectiva: '../assets/images/imagen10.png'
+      },
+      herrajesCompatibles: {
+        pernos: {
+          etiqueta: 'Pernos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Alto (Carga estructural de escritorio)',
+          seguridadTexto: 'Para el Escritorio Nórdico se recomiendan pernos metricos M6 de acero. Evita alternativas menores al 85% en el soporte de patas.',
+          opciones: [
+            { nombre: 'Perno Allen M6 x 40 mm', medida: 'Acero zincado - 8 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Perno Hexagonal M6 x 40 mm', medida: 'Acero carbono - 8 uds', rol: 'Alternativa 1', compatibilidad: 92 },
+            { nombre: 'Perno Cabeza Redonda M6 x 35 mm', medida: 'Acero galvanizado - 8 uds', rol: 'Alternativa 2', compatibilidad: 80 }
           ]
         },
-        Tarugos: {
-          seguridad: 'Nivel de seguridad: Alto — Tarugos estriados de madera haya para alineacion precisa de cantos.',
-          items: [
-            { nombre: 'Tarugo Madera Haya 8 x 30 mm', badge: 'Compatible', dims: 'Diametro: 8 mm - Largo: 30 mm', uso: 'Alinea el faldón trasero con los costados del escritorio.' },
-            { nombre: 'Tarugo Estriado 8 x 35 mm', badge: 'Alternativo', dims: 'Diametro: 8 mm - Largo: 35 mm', uso: 'Mayor retencion de cola vinilica en perforaciones profundas.' },
-            { nombre: 'Espiga Plastica 8 x 30 mm', badge: 'Alternativo', dims: 'Diametro: 8 mm - Largo: 30 mm', uso: 'Montaje rapido desmontable sin adhesivo.' }
+        tornillos: {
+          etiqueta: 'Tornillos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Optimo para tablero melamina 18 mm',
+          seguridadTexto: 'Los tornillos autorroscantes para melamina mantienen la union firme entre el tablero superior y los soportes laterales.',
+          opciones: [
+            { nombre: 'Tornillo Melamina 4.0 x 35 mm', medida: 'Rosca gruesa - 12 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Tornillo Spax 4.0 x 30 mm', medida: 'Acero bicromatado - 12 uds', rol: 'Alternativa 1', compatibilidad: 90 },
+            { nombre: 'Tornillo Madera 3.5 x 30 mm', medida: 'Cabeza avellanada - 12 uds', rol: 'Alternativa 2', compatibilidad: 78 }
           ]
         },
-        Pernos: {
-          seguridad: 'Nivel de seguridad: Muy Alto — Perno Allen con tuerca barril para patas inclinadas de carga.',
-          items: [
-            { nombre: 'Perno Allen M6 x 35 mm', badge: 'Compatible', dims: 'Rosca: M6 - Largo: 35 mm', uso: 'Sujeta cada pata nordica a la platina angular.' },
-            { nombre: 'Perno Hexagonal M6 x 40 mm', badge: 'Alternativo', dims: 'Rosca: M6 - Largo: 40 mm', uso: 'Permite ajuste con llave espanola de 10 mm.' },
-            { nombre: 'Perno Conico M6 x 35 mm', badge: 'Reforzado', dims: 'Rosca: M6 - Largo: 35 mm', uso: 'Evita aflojamiento por vibracion en pisos lisos.' }
+        tarugos: {
+          etiqueta: 'Tarugos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Guia de alineacion',
+          seguridadTexto: 'Los tarugos absorben el corte lateral de los travesanos del escritorio; deben ir acompanados de pernos.',
+          opciones: [
+            { nombre: 'Tarugo Madera Haya 8 x 30 mm', medida: 'Estriado - 6 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Tarugo Madera Pino 8 x 30 mm', medida: 'Estriado - 6 uds', rol: 'Alternativa 1', compatibilidad: 88 },
+            { nombre: 'Tarugo Plastico Estriado 8 x 30 mm', medida: 'Nylon rigido - 6 uds', rol: 'Alternativa 2', compatibilidad: 75 }
           ]
         }
-      }
+      },
+      pasos: [
+        {
+          titulo: 'Revision de tableros y herrajes',
+          desc: 'Identifica el tablero superior, patas y bolsa de pernos.',
+          duracion: 45,
+          transcripcion: [
+            '1. Coloca el tablero principal boca abajo sobre una manta.',
+            '2. Separa los 8 pernos allen y los 6 tarugos de madera.',
+            '3. Verifica que las 4 patas inclinadas no tengan golpes.'
+          ]
+        },
+        {
+          titulo: 'Ensamble de estructura base',
+          desc: 'Une los travesanos inferiores con tarugos de madera.',
+          duracion: 60,
+          transcripcion: [
+            '1. Inserta los tarugos en los extremos de los travesanos.',
+            '2. Une el travesano central con los soportes laterales.',
+            '3. Presiona suavemente hasta que encajen a ras.'
+          ]
+        },
+        {
+          titulo: 'Fijacion de patas laterales',
+          desc: 'Atornilla las cuatro patas inclinadas a la base.',
+          duracion: 55,
+          transcripcion: [
+            '1. Alinea la platina metalica de cada pata con los orificios.',
+            '2. Ajusta los tornillos en cruz sin apretar al maximo.',
+            '3. Confirma que la inclinacion apunte hacia afuera.'
+          ]
+        },
+        {
+          titulo: 'Union de panel lateral',
+          desc: 'Asegura el panel soporte usando pernos allen.',
+          duracion: 68,
+          transcripcion: [
+            '1. Insertar perno en el orificio del panel lateral.',
+            '2. Desliza el panel lateral en la direccion indicada.',
+            '3. Verifica el encaje completo con la llave allen.'
+          ]
+        },
+        {
+          titulo: 'Instalacion de cajonera',
+          desc: 'Desliza las guias laterales y encaja el cajon.',
+          duracion: 50,
+          transcripcion: [
+            '1. Atornilla las correderas en ambos costados internos.',
+            '2. Introduce el cajon manteniendo nivelados los rieles.',
+            '3. Prueba abrir y cerrar el cajon dos veces.'
+          ]
+        },
+        {
+          titulo: 'Colocacion de cubierta superior',
+          desc: 'Fija el tablero principal y verifica nivelacion.',
+          duracion: 40,
+          transcripcion: [
+            '1. Voltea el escritorio con ayuda de otra persona.',
+            '2. Realiza el ajuste final de todos los pernos.',
+            '3. Comprueba la estabilidad sobre el piso.'
+          ]
+        }
+      ]
     },
     m2: {
-      id: 'm2',
       nombre: 'Estante Vertical',
-      subtitulo: '5 niveles - Melamina roble natural',
+      subtitulo: 'Estilo minimalista - Roble claro',
       tiempo: '60 minutos',
       dificultad: 'Baja',
-      herrajesResumen: 'Soportes de repisa, minifix, escuadras',
+      herrajes: 'Tarugos, escuadras, tornillos',
       alto: '180 cm',
-      ancho: '65 cm',
-      fondo: '30 cm',
-      imagen: '../assets/images/imagen11.png',
-      imagenFallback: 'imagen11.png',
-      pasos: [
-        'Verificacion de laterales altos: separa los paneles izquierdo y derecho de 180 cm.',
-        'Instalacion de pernos minifix: enrosca los pernos en los agujeros avellanados de ambos laterales.',
-        'Union de repisas fijas: acopla la base inferior, repisa central y tapa superior.',
-        'Clavado de fondo trasero: cuadra el estante a 90 grados y fija el tablero posterior.',
-        'Colocacion de soportes moviles: inserta los pines metalicos a la altura deseada.',
-        'Anclaje antivuelco a pared: fija la escuadra superior al muro por seguridad.'
-      ],
-      herrajesDetalle: {
-        'Soportes de repisa': {
-          seguridad: 'Nivel de seguridad: Alto — Pines de acero niquelado soporta hasta 15 kg por balda.',
-          items: [
-            { nombre: 'Pin Metalico 5 mm con Tope', badge: 'Compatible', dims: 'Diametro: 5 mm - Largo: 16 mm', uso: 'Sostiene las repisas regulables del estante vertical.' },
-            { nombre: 'Soporte Ventosa 5 mm', badge: 'Alternativo', dims: 'Diametro: 5 mm - Base goma', uso: 'Evita deslizamiento de repisas ligeras.' },
-            { nombre: 'Escuadra Interna Acero 5 mm', badge: 'Reforzado', dims: 'Diametro: 5 mm - Ala 14 mm', uso: 'Recomendado si se colocaran libros pesados.' }
+      ancho: '80 cm',
+      fondo: '32 cm',
+      img: '../assets/images/imagen11.png',
+      audioSrc: '',
+      vistas360: {
+        frontal: '../assets/images/imagen11.png',
+        lateral: '../assets/images/imagen11.png',
+        perspectiva: '../assets/images/imagen11.png'
+      },
+      herrajesCompatibles: {
+        tornillos: {
+          etiqueta: 'Tornillos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Alto (Soporte vertical de repisas)',
+          seguridadTexto: 'El Estante Vertical de 180 cm requiere tornillos largos de 45 mm en los extremos para evitar pandeo.',
+          opciones: [
+            { nombre: 'Tornillo Confirmat 5.0 x 45 mm', medida: 'Cabeza plana - 16 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Tornillo Madera 4.5 x 45 mm', medida: 'Acero zincado - 16 uds', rol: 'Alternativa 1', compatibilidad: 89 },
+            { nombre: 'Tornillo Autorroscante 4.0 x 40 mm', medida: 'Acero negro - 16 uds', rol: 'Alternativa 2', compatibilidad: 76 }
           ]
         },
-        Minifix: {
-          seguridad: 'Nivel de seguridad: Alto — Sistema excéntrico oculto de 15 mm para uniones limpias.',
-          items: [
-            { nombre: 'Caja Excentrica Minifix 15 mm', badge: 'Compatible', dims: 'Diametro: 15 mm - Prof: 12 mm', uso: 'Bloquea las repisas fijas estructurales.' },
-            { nombre: 'Perno Minifix Acero 34 mm', badge: 'Compatible', dims: 'Largo: 34 mm - Rosca M6', uso: 'Vástago conector para paneles de 18 mm.' },
-            { nombre: 'Conector Rafix 20 mm', badge: 'Alternativo', dims: 'Diametro: 20 mm - Encastre', uso: 'Alternativa de montaje vertical sin giro.' }
+        tarugos: {
+          etiqueta: 'Tarugos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Soporte directo de repisas',
+          seguridadTexto: 'Cada repisa intermedia descarga peso sobre 4 tarugos de roble; usa exclusivamente madera dura.',
+          opciones: [
+            { nombre: 'Tarugo Roble 8 x 35 mm', medida: 'Madera dura - 16 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Tarugo Haya 8 x 35 mm', medida: 'Madera prensada - 16 uds', rol: 'Alternativa 1', compatibilidad: 94 },
+            { nombre: 'Tarugo Pino 8 x 30 mm', medida: 'Madera blanda - 16 uds', rol: 'Alternativa 2', compatibilidad: 72 }
           ]
         },
-        Escuadras: {
-          seguridad: 'Nivel de seguridad: Muy Alto — Obligatorio en muebles mayores a 150 cm de altura.',
-          items: [
-            { nombre: 'Escuadra Antivuelco L 40x40 mm', badge: 'Compatible', dims: 'Ala: 40 mm - Acero 2 mm', uso: 'Ancla el estante vertical a la pared.' },
-            { nombre: 'Correa Nylon Antivuelco', badge: 'Alternativo', dims: 'Largo: 180 mm - Carga 40 kg', uso: 'Permite separar ligeramente el estante para limpieza.' },
-            { nombre: 'Angulo Reforzado Zincado 50 mm', badge: 'Reforzado', dims: 'Ala: 50 mm - Doble perforacion', uso: 'Fijacion maxima en muros de concreto o ladrillo.' }
+        escuadras: {
+          etiqueta: 'Escuadras',
+          seguridadNivel: 'warn',
+          seguridadTitulo: 'Nivel de seguridad: Critico (Anclaje antivuelco)',
+          seguridadTexto: 'Por su altura de 180 cm, es obligatorio instalar escuadras metalicas fijadas al muro.',
+          opciones: [
+            { nombre: 'Escuadra Metalica L 40 x 40 mm', medida: 'Acero 2 mm - 2 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Escuadra Reforzada 50 x 50 mm', medida: 'Acero galvanizado - 2 uds', rol: 'Alternativa 1', compatibilidad: 95 },
+            { nombre: 'Correa Antivuelco Nylon', medida: 'Anclaje pared - 2 uds', rol: 'Alternativa 2', compatibilidad: 82 }
           ]
         }
-      }
+      },
+      pasos: [
+        {
+          titulo: 'Preparacion de parantes verticales',
+          desc: 'Ubica los dos paneles laterales largos sobre superficie plana.',
+          duracion: 40,
+          transcripcion: [
+            '1. Extiende los dos parantes de 180 cm en paralelo.',
+            '2. Orienta los bordes ranurados hacia el interior.',
+            '3. Ten a mano los 16 tarugos de roble.'
+          ]
+        },
+        {
+          titulo: 'Insercion de tarugos guia',
+          desc: 'Coloca los tarugos en los orificios de nivel.',
+          duracion: 35,
+          transcripcion: [
+            '1. Introduce dos tarugos por cada nivel de repisa.',
+            '2. Asegurate de que entren hasta la mitad de su longitud.',
+            '3. Limpia cualquier residuo de aserrin.'
+          ]
+        },
+        {
+          titulo: 'Fijacion de repisas centrales',
+          desc: 'Encaja las repisas intermedias en orden ascendente.',
+          duracion: 65,
+          transcripcion: [
+            '1. Coloca la repisa inferior sobre el primer parante.',
+            '2. Continua con las repisas del medio respetando la distancia.',
+            '3. Une el segundo parante presionando de abajo hacia arriba.'
+          ]
+        },
+        {
+          titulo: 'Cierre de tablero superior e inferior',
+          desc: 'Atornilla los extremos para dar rigidez.',
+          duracion: 50,
+          transcripcion: [
+            '1. Fija la tapa superior con cuatro tornillos largos.',
+            '2. Ajusta la base inferior con el mismo procedimiento.',
+            '3. Verifica que el estante forme un angulo recto.'
+          ]
+        },
+        {
+          titulo: 'Anclaje de escuadras de pared',
+          desc: 'Instala los soportes antivuelco superiores.',
+          duracion: 45,
+          transcripcion: [
+            '1. Levanta el estante verticalmente en su ubicacion.',
+            '2. Atornilla las dos escuadras en la parte posterior superior.',
+            '3. Fija los tarugos a la pared para evitar vuelcos.'
+          ]
+        }
+      ]
     },
     m3: {
-      id: 'm3',
       nombre: 'Mesa de Centro',
-      subtitulo: 'Doble nivel - Acabado nogal calido',
+      subtitulo: 'Estilo contemporaneo - Madera natural',
       tiempo: '30 minutos',
       dificultad: 'Baja',
-      herrajesResumen: 'Pernos Allen, tarugos, topes de goma',
-      alto: '45 cm',
-      ancho: '90 cm',
+      herrajes: 'Pernos allen, tarugos',
+      alto: '42 cm',
+      ancho: '100 cm',
       fondo: '55 cm',
-      imagen: '../assets/images/imagen12.png',
-      imagenFallback: 'imagen12.png',
-      pasos: [
-        'Revision de cubiertas superior e inferior: protege ambas piezas sobre una manta.',
-        'Montaje de columnas laterales: inserta tarugos en las cuatro patas cortas.',
-        'Union de bandeja revistera inferior: fija la repisa baja con pernos Allen.',
-        'Fijacion de tablero principal: acopla la cubierta superior sobre las columnas.',
-        'Colocacion de tapatornillos y topes: cubre cabezas visibles y pega almohadillas en la base.'
-      ],
-      herrajesDetalle: {
-        'Pernos Allen': {
-          seguridad: 'Nivel de seguridad: Alto — Pernos de cabeza plana al ras para evitar enganches.',
-          items: [
-            { nombre: 'Perno Allen Cabeza Plana M6x40', badge: 'Compatible', dims: 'Rosca: M6 - Largo: 40 mm', uso: 'Une las patas con la cubierta principal y bandeja.' },
-            { nombre: 'Perno Allen M6x45 mm', badge: 'Alternativo', dims: 'Rosca: M6 - Largo: 45 mm', uso: 'Compatible si se anade arandela de presion.' },
-            { nombre: 'Tornillo Confirmar 7x50 mm', badge: 'Reforzado', dims: 'Diametro: 7 mm - Largo: 50 mm', uso: 'Union directa de alta rigidez en tableros gruesos.' }
+      img: '../assets/images/imagen12.png',
+      audioSrc: '',
+      vistas360: {
+        frontal: '../assets/images/imagen12.png',
+        lateral: '../assets/images/imagen12.png',
+        perspectiva: '../assets/images/imagen12.png'
+      },
+      herrajesCompatibles: {
+        pernos: {
+          etiqueta: 'Pernos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Alto (Union oculta bajo cubierta)',
+          seguridadTexto: 'La Mesa de Centro utiliza pernos cortos M6 x 25 mm para no perforar la superficie visible del tablero.',
+          opciones: [
+            { nombre: 'Perno Allen M6 x 25 mm', medida: 'Acero negro - 8 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Perno Hexagonal M6 x 25 mm', medida: 'Acero zincado - 8 uds', rol: 'Alternativa 1', compatibilidad: 91 },
+            { nombre: 'Perno Allen M6 x 30 mm (con arandela)', medida: 'Requiere doble arandela', rol: 'Alternativa 2', compatibilidad: 80 }
           ]
         },
-        Tarugos: {
-          seguridad: 'Nivel de seguridad: Estandar — Guia de centrado para columnas de mesa baja.',
-          items: [
-            { nombre: 'Tarugo Madera 8 x 30 mm', badge: 'Compatible', dims: 'Diametro: 8 mm - Largo: 30 mm', uso: 'Evita rotacion de las patas durante el apriete.' },
-            { nombre: 'Tarugo Madera 8 x 40 mm', badge: 'Alternativo', dims: 'Diametro: 8 mm - Largo: 40 mm', uso: 'Para perforaciones pasantes en columna.' }
-          ]
-        },
-        'Topes de goma': {
-          seguridad: 'Nivel de seguridad: Estandar — Protege pisos de madera, porcelanato y alfombra.',
-          items: [
-            { nombre: 'Almohadilla Fieltro 25 mm', badge: 'Compatible', dims: 'Diametro: 25 mm - Espesor 3 mm', uso: 'Deslizamiento suave sin rayar el piso.' },
-            { nombre: 'Regaton Goma Antideslizante', badge: 'Alternativo', dims: 'Diametro: 24 mm - Clavable', uso: 'Mayor adherencia sobre porcelanato pulido.' }
+        tarugos: {
+          etiqueta: 'Tarugos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Estabilidad de bandeja inferior',
+          seguridadTexto: 'Los tarugos fijan la repisa revistero sin dejar tornillos a la vista.',
+          opciones: [
+            { nombre: 'Tarugo Madera 8 x 30 mm', medida: 'Haya natural - 8 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Tarugo Madera 8 x 28 mm', medida: 'Pino estriado - 8 uds', rol: 'Alternativa 1', compatibilidad: 87 },
+            { nombre: 'Tarugo Estriado 6 x 30 mm', medida: 'Menor diametro - No recomendado', rol: 'Alternativa 2', compatibilidad: 60 }
           ]
         }
-      }
+      },
+      pasos: [
+        {
+          titulo: 'Clasificacion de piezas',
+          desc: 'Separa la cubierta principal, repisa inferior y soportes.',
+          duracion: 30,
+          transcripcion: [
+            '1. Identifica el tablero ovalado superior de 100 cm.',
+            '2. Ubica la bandeja revistero inferior y las 4 patas.',
+            '3. Prepara la llave allen incluida en el empaque.'
+          ]
+        },
+        {
+          titulo: 'Ensamble de base inferior',
+          desc: 'Une la bandeja inferior a las patas centrales.',
+          duracion: 50,
+          transcripcion: [
+            '1. Conecta las cuatro patas a la bandeja inferior.',
+            '2. Inserta los pernos allen desde el interior.',
+            '3. Ajusta de forma pareja para mantener el nivel.'
+          ]
+        },
+        {
+          titulo: 'Fijacion de cubierta superior',
+          desc: 'Ajusta los pernos allen desde la cara interna.',
+          duracion: 45,
+          transcripcion: [
+            '1. Apoya la cubierta superior boca abajo.',
+            '2. Centra la estructura de patas sobre los insertos.',
+            '3. Aprieta firmemente los cuatro pernos superiores.'
+          ]
+        },
+        {
+          titulo: 'Colocacion de topes antideslizantes',
+          desc: 'Adhiere las gomas protectoras en la base de cada pata.',
+          duracion: 25,
+          transcripcion: [
+            '1. Pega un fieltro antideslizante en cada pata.',
+            '2. Voltea la mesa de centro y apoyala en la sala.',
+            '3. Comprueba que no cojee sobre el suelo.'
+          ]
+        }
+      ]
     },
     m4: {
-      id: 'm4',
       nombre: 'Cómoda 6 Cajones',
-      subtitulo: 'Gran capacidad - Blanco mate',
+      subtitulo: 'Estilo nórdico - Madera natural',
       tiempo: '50 minutos',
       dificultad: 'Media',
-      herrajesResumen: 'Correderas telescopicas, minifix, tiradores',
-      alto: '82 cm',
-      ancho: '110 cm',
+      herrajes: 'Rieles telescopicos, pernos, tiradores',
+      alto: '85 cm',
+      ancho: '120 cm',
       fondo: '45 cm',
-      imagen: '../assets/images/imagen13.png',
-      imagenFallback: 'imagen13.png',
-      pasos: [
-        'Instalacion de correderas en costados: atornilla los rieles externos en ambos laterales y divisor central.',
-        'Armado del casco principal: une laterales, divisor central, base y cubierta superior con minifix.',
-        'Fijacion de tablero posterior: asegura la trasera para escuadrar la comoda.',
-        'Ensamblaje de los 6 cajones: arma los frentes, laterales y fondos de cada cajon.',
-        'Montaje de rieles internos y tiradores: fija las guias en los cajones y atornilla las manijas.',
-        'Insercion y calibracion de cajones: desliza cada cajon hasta escuchar el clic de traba.'
-      ],
-      herrajesDetalle: {
-        'Correderas telescopicas': {
-          seguridad: 'Nivel de seguridad: Muy Alto — Rieles de extraccion total con rodamientos de acero.',
-          items: [
-            { nombre: 'Corredera Telescopica 350 mm', badge: 'Compatible', dims: 'Largo: 350 mm - Carga 25 kg', uso: 'Deslizamiento suave y apertura completa de los 6 cajones.' },
-            { nombre: 'Corredera Telescopica Cierre Suave', badge: 'Reforzado', dims: 'Largo: 350 mm - Amortiguada', uso: 'Evita golpes bruscos al cerrar los cajones.' },
-            { nombre: 'Corredera Simple Ruedita 350 mm', badge: 'Alternativo', dims: 'Largo: 350 mm - Carga 15 kg', uso: 'Reemplazo economico para cajones de ropa ligera.' }
+      img: '../assets/images/imagen13.png',
+      audioSrc: '',
+      vistas360: {
+        frontal: '../assets/images/imagen2.png',
+        lateral: '../assets/images/imagen3.png',
+        perspectiva: '../assets/images/imagen4.png'
+      },
+      herrajesCompatibles: {
+        pernos: {
+          etiqueta: 'Pernos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Sistema Minifix excentrico',
+          seguridadTexto: 'La Cómoda 6 Cajones usa pernos excentricos Minifix para mantener ocultas las uniones laterales.',
+          opciones: [
+            { nombre: 'Perno Minifix + Caja Excentrica 15 mm', medida: 'Zamac - 12 juegos', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Perno Conector Rapido 15 mm', medida: 'Acero niquelado - 12 juegos', rol: 'Alternativa 1', compatibilidad: 93 },
+            { nombre: 'Escuadra Interna Plastica', medida: 'Fijacion auxiliar - 12 uds', rol: 'Alternativa 2', compatibilidad: 74 }
           ]
         },
-        Minifix: {
-          seguridad: 'Nivel de seguridad: Alto — Fijacion invisible para frentes de cajon y estructura.',
-          items: [
-            { nombre: 'Set Minifix 15 mm + Perno 34 mm', badge: 'Compatible', dims: 'Diametro: 15 mm - Acero/Zamac', uso: 'Mantiene limpios los frentes blancos de los cajones.' },
-            { nombre: 'Tornillo Ensamble 4x40 mm', badge: 'Alternativo', dims: 'Diametro: 4 mm - Largo: 40 mm', uso: 'Para unir los costados traseros ocultos del cajon.' }
+        tornillos: {
+          etiqueta: 'Tornillos',
+          seguridadNivel: 'ok',
+          seguridadTitulo: 'Nivel de seguridad: Fijacion de correderas',
+          seguridadTexto: 'Usa tornillos de cabeza plana para que no rocen con el deslizamiento de los cajones.',
+          opciones: [
+            { nombre: 'Tornillo Cabeza Plana 3.5 x 16 mm', medida: 'Acero zincado - 48 uds', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Tornillo Euro 6.3 x 13 mm', medida: 'Para rieles - 48 uds', rol: 'Alternativa 1', compatibilidad: 95 },
+            { nombre: 'Tornillo Cabeza Redonda 3.5 x 16 mm', medida: 'Puede rozar el riel', rol: 'Alternativa 2', compatibilidad: 70 }
           ]
         },
-        Tiradores: {
-          seguridad: 'Nivel de seguridad: Estandar — Distancia entre centros estandar de 96 mm.',
-          items: [
-            { nombre: 'Tirador Metalico 96 mm Negro', badge: 'Compatible', dims: 'Entre centros: 96 mm - Tornillo M4', uso: 'Manija ergonomica frontal para cada cajon.' },
-            { nombre: 'Tirador Aluminio Cepillado 96 mm', badge: 'Alternativo', dims: 'Entre centros: 96 mm - Tornillo M4', uso: 'Acabado satinado resistente a huellas.' },
-            { nombre: 'Pomo Redondo 30 mm', badge: 'Alternativo', dims: 'Diametro: 30 mm - 1 perforacion', uso: 'Compatible usando solo el orificio central.' }
+        rieles: {
+          etiqueta: 'Rieles',
+          seguridadNivel: 'warn',
+          seguridadTitulo: 'Nivel de seguridad: Capacidad de carga por cajon (15 kg)',
+          seguridadTexto: 'Respeta el largo de 400 mm para que los 6 cajones cierren al ras del marco de la cómoda.',
+          opciones: [
+            { nombre: 'Riel Telescópico 400 mm (35 mm)', medida: 'Extracción total - 6 pares', rol: 'Original', compatibilidad: 100 },
+            { nombre: 'Corredera Metalica Simple 400 mm', medida: 'Extracción parcial - 6 pares', rol: 'Alternativa 1', compatibilidad: 86 },
+            { nombre: 'Riel Telescópico 350 mm', medida: 'Mas corto - Reduce apertura', rol: 'Alternativa 2', compatibilidad: 75 }
           ]
         }
-      }
+      },
+      pasos: [
+        {
+          titulo: 'Armado del marco exterior',
+          desc: 'Conecta laterales con la base y el travesano superior.',
+          duracion: 55,
+          transcripcion: [
+            '1. Une los paneles laterales con la base de la comoda.',
+            '2. Coloca el travesano frontal superior con tarugos.',
+            '3. Ajusta los pernos excentricos con un cuarto de vuelta.'
+          ]
+        },
+        {
+          titulo: 'Instalacion de rieles laterales',
+          desc: 'Atornilla los seis pares de rieles telescópicos.',
+          duracion: 60,
+          transcripcion: [
+            '1. Separa la guia interna de cada riel telescopico.',
+            '2. Atornilla los seis pares de rieles en los laterales izquierdo y derecho.',
+            '3. Verifica que la rueda quede mirando hacia el frente.'
+          ]
+        },
+        {
+          titulo: 'Fijacion de panel trasero',
+          desc: 'Clava o atornilla el fondo para escuadrar el mueble.',
+          duracion: 40,
+          transcripcion: [
+            '1. Alinea el tablero trasero sobre el marco.',
+            '2. Fija primero las cuatro esquinas para escuadrar.',
+            '3. Completa los puntos intermedios cada 15 cm.'
+          ]
+        },
+        {
+          titulo: 'Ensamble de los 6 cajones',
+          desc: 'Arma los frentes, laterales y fondos de cada cajón.',
+          duracion: 75,
+          transcripcion: [
+            '1. Une los costados de cada cajon al frente decorativo.',
+            '2. Desliza el fondo del cajon por la ranura inferior.',
+            '3. Atornilla las guias restantes en los costados del cajon.'
+          ]
+        },
+        {
+          titulo: 'Colocacion de tiradores y montaje',
+          desc: 'Instala los tiradores e inserta los cajones en sus rieles.',
+          duracion: 50,
+          transcripcion: [
+            '1. Fija los tiradores en el centro de cada frente.',
+            '2. Encaja los cajones de abajo hacia arriba en sus rieles.',
+            '3. Verifica el deslizamiento suave de los tres niveles de cajones.'
+          ]
+        }
+      ]
     }
   };
 
-  /* ---------------------------------------------------------
-     2. ESTADO GLOBAL DE LA APLICACION (CON PERSISTENCIA)
-  --------------------------------------------------------- */
-  const defaultProfile = {
-    name: 'NOMBRE_USUARIO',
-    fullName: 'NOMBRE_COMPLETO_USUARIO',
-    email: 'CORREO_USUARIO@DOMINIO.COM',
-    avatar: '../assets/images/imagen7.png'
-  };
+  let muebleActualId = 'm1';
+  let imagenMuebleActual = MUEBLES_DB.m1.img;
+  let pasoIndiceActual = 0;
+  // Datos y estado expuestos para la IA (js/ia.js)
+  window.EZ_APP = { data: MUEBLES_DB, actual: () => ({ id: muebleActualId, paso: pasoIndiceActual }) };
 
-  let userProfile = { ...defaultProfile };
-  try {
-    const saved = JSON.parse(localStorage.getItem('ezassembly_profile'));
-    if (saved && saved.name) userProfile = { ...defaultProfile, ...saved };
-  } catch (e) {}
+  // Estado del reproductor de audio del paso
+  let audioTimer = null;
+  let audioElapsed = 0;
+  let audioDuration = 45;
+  let isPlayingAudio = false;
+  let speechRate = 1;
 
-  const state = {
-    currentView: 'view-inicio',
-    currentMuebleId: 'm1',
-    currentStepIndex: 0,
-    rotationDeg: 0,
-    isZoomed: false,
-    autoRotateTimer: null,
-    isPlaying: false,
-    speechRate: 1,
-    audioProgressTimer: null,
-    arZoom: 1,
-    arRotate: 0,
-    currentHwCategory: 'Tornillos',
-    accMasterEnabled: true,
-    accFontClass: 'font-normal',
-    accFontPct: '+0% (Tamano estandar)',
-    accTheme: 'light',
-    accContrast: 'standard',
-    pendingAvatarSrc: userProfile.avatar
-  };
+  // Estado de la narración con voz artificial (Web Speech)
+  let narrGen = 0, narrTotal = 0, narrChars = 0, narrPausada = false, lineaVoz = -1, ultimoBoundary = 0;
 
-  /* ---------------------------------------------------------
-     3. UTILIDADES DE INTERFAZ Y SINCRONIZACION DE PERFIL
-  --------------------------------------------------------- */
-  function getInitials(nameStr) {
-    const clean = (nameStr || 'LA').trim();
-    if (clean === 'NOMBRE_USUARIO' || clean === 'NOMBRE_COMPLETO_USUARIO') return 'LA';
-    const parts = clean.split(/\s+/);
-    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'LA';
-  }
+  // Estado de transformacion de la imagen 3D
+  let rot = 0;
+  let zoomed = false;
 
-  function syncProfileUI() {
-    const firstName = userProfile.name.split(' ')[0] || userProfile.name;
-    const initials = getInitials(userProfile.fullName || userProfile.name);
+  // Estado de Accesibilidad Visual
+  let accFontSizeClass = 'font-normal';
+  let accThemeMode = 'light';
+  let accContrastMode = 'standard';
 
-    const topName = document.getElementById('topbar-user-name');
-    const homeGreet = document.getElementById('home-greeting-title');
-    const homeBread = document.getElementById('home-breadcrumb-name');
-    const profName = document.getElementById('profile-display-name');
-    const profEmail = document.getElementById('profile-display-email');
-    const topAvatarWrap = document.getElementById('topbar-avatar-wrap');
-    const mainAvatarImg = document.getElementById('profile-main-avatar');
-    const fallbackInit = document.getElementById('profile-fallback-initials');
+  function applyAccessibilitySettings() {
+    const masterOn = document.getElementById('chk-acc-master')?.checked ?? true;
 
-    if (topName) topName.textContent = firstName;
-    if (homeGreet) homeGreet.textContent = `Hola, ${firstName}`;
-    if (homeBread) homeBread.textContent = `Hola, ${firstName}`;
-    if (profName) profName.textContent = userProfile.fullName;
-    if (profEmail) profEmail.textContent = userProfile.email;
-    if (fallbackInit) fallbackInit.textContent = initials;
+    document.body.classList.remove('font-normal', 'font-large', 'font-xlarge');
+    document.body.classList.add(masterOn ? accFontSizeClass : 'font-normal');
 
-    if (userProfile.avatar) {
-      if (topAvatarWrap) {
-        topAvatarWrap.innerHTML = `<img src="${userProfile.avatar}" alt="Avatar" onerror="this.parentElement.textContent='${initials}'" />`;
-      }
-      if (mainAvatarImg) {
-        mainAvatarImg.src = userProfile.avatar;
-        mainAvatarImg.style.display = 'block';
-        if (fallbackInit) fallbackInit.style.display = 'none';
+    document.body.classList.toggle('theme-dark', masterOn && accThemeMode === 'dark');
+    document.body.classList.toggle('high-contrast', masterOn && accContrastMode === 'high');
+
+    const pctLabel = document.getElementById('acc-size-pct-label');
+    if (pctLabel) {
+      if (!masterOn) {
+        pctLabel.textContent = 'Modo accesibilidad desactivado (+0%)';
+      } else if (accFontSizeClass === 'font-large') {
+        pctLabel.textContent = '+25% (Texto e instrucciones ampliadas)';
+      } else if (accFontSizeClass === 'font-xlarge') {
+        pctLabel.textContent = '+45% (Lectura maxima en instrucciones)';
+      } else {
+        pctLabel.textContent = '+0% (Tamano estandar)';
       }
     }
-
-    // Prellenar inputs de editar perfil
-    const editNameInput = document.getElementById('edit-prof-name');
-    const editEmailInput = document.getElementById('edit-prof-email');
-    if (editNameInput) editNameInput.value = userProfile.fullName === 'NOMBRE_COMPLETO_USUARIO' ? '' : userProfile.fullName;
-    if (editEmailInput) editEmailInput.value = userProfile.email === 'CORREO_USUARIO@DOMINIO.COM' ? '' : userProfile.email;
   }
 
-  function saveProfileToStorage() {
-    try {
-      localStorage.setItem('ezassembly_profile', JSON.stringify(userProfile));
-    } catch (e) {}
-    syncProfileUI();
+  function formatSeconds(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
   }
 
-  function openModal(title, htmlContent) {
-    document.getElementById('modal-title').textContent = title;
-    document.getElementById('modal-body').innerHTML = htmlContent;
-    document.getElementById('modal-overlay').classList.remove('hidden');
+  function stopSpeechIfActive() {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
   }
 
-  function closeModal() {
-    document.getElementById('modal-overlay').classList.add('hidden');
+  function updateTranscriptHighlight() {
+    const items = document.querySelectorAll('#audio-steps-list .audio-step-item');
+    if (!items.length) return;
+    let activeLine;
+    if (narrTotal && (isPlayingAudio || narrPausada)) {
+      activeLine = Math.min(items.length - 1, Math.max(0, lineaVoz));
+    } else {
+      const ratio = audioDuration > 0 ? audioElapsed / audioDuration : 0;
+      activeLine = Math.min(items.length - 1, Math.floor(ratio * items.length));
+    }
+    items.forEach((el, idx) => {
+      el.classList.toggle('active-yellow', idx === activeLine);
+    });
   }
 
-  document.getElementById('btn-close-modal')?.addEventListener('click', closeModal);
-  document.getElementById('modal-overlay')?.addEventListener('click', (e) => {
-    if (e.target.id === 'modal-overlay') closeModal();
-  });
+  function updateAudioUI() {
+    const timeText = `${formatSeconds(audioElapsed)} / ${formatSeconds(audioDuration)}`;
+    const pct = audioDuration > 0 ? Math.min(100, (audioElapsed / audioDuration) * 100) : 0;
 
-  /* ---------------------------------------------------------
-     4. NAVEGACION SPA ENTRE VISTAS
-  --------------------------------------------------------- */
-  function navigateTo(viewId) {
-    const target = document.getElementById(viewId);
-    if (!target) return;
+    const timeDisplay = document.getElementById('audio-time-display');
+    const progressFill = document.getElementById('audio-progress-fill');
+    if (timeDisplay) timeDisplay.textContent = timeText;
+    if (progressFill) progressFill.style.width = `${pct}%`;
 
-    stopAudioPlayback();
+    const agTimeDisplay = document.getElementById('audioguia-time-display');
+    const agProgressFill = document.getElementById('audioguia-progress-fill');
+    if (agTimeDisplay) agTimeDisplay.textContent = timeText;
+    if (agProgressFill) agProgressFill.style.width = `${pct}%`;
 
-    document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
-    target.classList.add('active');
-    state.currentView = viewId;
+    updateTranscriptHighlight();
+  }
 
-    document.querySelectorAll('.nav-item, .mob-nav-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.view === viewId);
+  function setPlayButtonsLabel(label) {
+    const btn1 = document.getElementById('btn-play-step');
+    const btn2 = document.getElementById('btn-speak-step');
+    if (btn1) btn1.textContent = label;
+    if (btn2) btn2.textContent = label;
+  }
+
+  // ----- Voz artificial: elige una voz en español del dispositivo -----
+  function elegirVoz() {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = window.speechSynthesis.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang));
+    if (!vs.length) return null;
+    const calidad = v => (/natural|online|neural/i.test(v.name) ? 2 : 0) + (/google/i.test(v.name) ? 1 : 0);
+    for (const code of ['es-pe', 'es-mx', 'es-us', 'es-419', 'es-es']) {
+      const delIdioma = vs.filter(v => v.lang.replace('_', '-').toLowerCase() === code).sort((a, b) => calidad(b) - calidad(a));
+      if (delIdioma.length) return delIdioma[0];
+    }
+    return vs.sort((a, b) => calidad(b) - calidad(a))[0];
+  }
+
+  function nuevaLocucion(texto) {
+    const u = new SpeechSynthesisUtterance(texto);
+    const v = elegirVoz();
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'es-ES'; }
+    u.rate = speechRate;
+    return u;
+  }
+
+  // Texto que se narra del paso actual: título y cada instrucción (sin los números "1.", "2.")
+  function lineasNarracion() {
+    const m = MUEBLES_DB[muebleActualId];
+    const p = m && m.pasos[pasoIndiceActual];
+    if (!p) return [];
+    const limpias = (p.transcripcion || [p.desc]).map(l => l.replace(/^\d+\.\s*/, ''));
+    return [`Paso ${pasoIndiceActual + 1}. ${p.titulo}.`, ...limpias];
+  }
+
+  function estimarDuracion() {
+    const chars = lineasNarracion().join(' ').length;
+    return Math.max(5, Math.round(chars / (14 * speechRate)));
+  }
+
+  function detenerVoz() {
+    narrGen++;
+    if (audioTimer) clearInterval(audioTimer);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume();
+    }
+    narrPausada = false;
+    narrTotal = 0;
+    narrChars = 0;
+    lineaVoz = -1;
+    isPlayingAudio = false;
+    setPlayButtonsLabel('PLAY');
+  }
+
+  function resetAudioPlayer() {
+    detenerVoz();
+    audioElapsed = 0;
+    audioDuration = estimarDuracion();
+    updateAudioUI();
+  }
+
+  function renderAudioGuiaTranscript() {
+    const mueble = MUEBLES_DB[muebleActualId];
+    if (!mueble) return;
+    const paso = mueble.pasos[pasoIndiceActual] || mueble.pasos[0];
+    const total = mueble.pasos.length;
+
+    const heading = document.getElementById('audioguia-main-heading');
+    if (heading) heading.textContent = `Audio-guía - ${mueble.nombre}`;
+
+    const sub = document.getElementById('audioguia-subtitle');
+    if (sub) sub.textContent = `Escucha las instrucciones del Paso ${pasoIndiceActual + 1} de ${total} (${paso.titulo})`;
+
+    const tHeading = document.getElementById('audioguia-transcript-heading');
+    if (tHeading) tHeading.textContent = `Instrucciones: ${paso.titulo}`;
+
+    const listEl = document.getElementById('audio-steps-list');
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+    const lineas = paso.transcripcion || [paso.desc];
+    lineas.forEach((linea, idx) => {
+      const div = document.createElement('div');
+      div.className = 'audio-step-item' + (idx === 0 ? ' active-yellow' : '');
+      div.textContent = linea;
+      div.addEventListener('click', () => {
+        document.querySelectorAll('#audio-steps-list .audio-step-item').forEach(i => i.classList.remove('active-yellow'));
+        div.classList.add('active-yellow');
+        detenerVoz();
+        updateAudioUI();
+        speakCustomText(linea.replace(/^\d+\.\s*/, ''));
+      });
+      listEl.appendChild(div);
+    });
+  }
+
+  function speakCustomText(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(nuevaLocucion(text));
+  }
+
+  function sincronizarProgreso() {
+    audioElapsed = narrTotal > 0 ? Math.round((narrChars / narrTotal) * audioDuration) : audioElapsed;
+    updateAudioUI();
+  }
+
+  function terminarNarracion() {
+    if (audioTimer) clearInterval(audioTimer);
+    isPlayingAudio = false;
+    narrPausada = false;
+    lineaVoz = -1;
+    audioElapsed = audioDuration;
+    setPlayButtonsLabel('PLAY');
+    updateAudioUI();
+  }
+
+  function hablarLinea(i, lineas, gen) {
+    if (gen !== narrGen) return;
+    if (i >= lineas.length) { terminarNarracion(); return; }
+    lineaVoz = i - 1; // la línea 0 es el título del paso
+    updateTranscriptHighlight();
+    const u = nuevaLocucion(lineas[i]);
+    const base = lineas.slice(0, i).reduce((t, l) => t + l.length, 0);
+    u.onboundary = (e) => {
+      if (gen !== narrGen) return;
+      ultimoBoundary = Date.now();
+      narrChars = base + (e.charIndex || 0);
+      sincronizarProgreso();
+    };
+    u.onend = () => {
+      if (gen !== narrGen) return;
+      narrChars = base + lineas[i].length;
+      sincronizarProgreso();
+      hablarLinea(i + 1, lineas, gen);
+    };
+    u.onerror = (e) => {
+      if (gen !== narrGen) return;
+      if (e && (e.error === 'canceled' || e.error === 'interrupted')) return;
+      hablarLinea(i + 1, lineas, gen);
+    };
+    window.speechSynthesis.speak(u);
+  }
+
+  function arrancarTemporizador(conVoz) {
+    if (audioTimer) clearInterval(audioTimer);
+    audioTimer = setInterval(() => {
+      // Con voz, el avance lo marca lo que se va diciendo; el reloj solo rellena si el navegador no avisa
+      if (conVoz && Date.now() - ultimoBoundary < 1500) return;
+      const tope = conVoz ? audioDuration - 1 : audioDuration;
+      if (audioElapsed < tope) {
+        audioElapsed += 1;
+        updateAudioUI();
+      } else if (!conVoz) {
+        terminarNarracion();
+      }
+    }, 1000);
+  }
+
+  function startAudioPlayback() {
+    if (isPlayingAudio) return;
+    const conVoz = 'speechSynthesis' in window;
+    isPlayingAudio = true;
+    setPlayButtonsLabel('ON');
+
+    // Reanudar una narración en pausa
+    if (conVoz && narrPausada) {
+      narrPausada = false;
+      window.speechSynthesis.resume();
+      arrancarTemporizador(true);
+      return;
+    }
+
+    // Nueva narración del paso actual
+    const lineas = lineasNarracion();
+    narrTotal = lineas.reduce((t, l) => t + l.length, 0);
+    narrChars = 0;
+    audioElapsed = 0;
+    audioDuration = estimarDuracion();
+    ultimoBoundary = 0;
+    narrGen++;
+    const gen = narrGen;
+    updateAudioUI();
+    arrancarTemporizador(conVoz);
+    if (conVoz) {
+      window.speechSynthesis.cancel();
+      setTimeout(() => hablarLinea(0, lineas, gen), 80);
+    }
+  }
+
+  function pauseAudioPlayback() {
+    if (audioTimer) clearInterval(audioTimer);
+    if (isPlayingAudio && narrTotal && 'speechSynthesis' in window && audioElapsed < audioDuration) {
+      window.speechSynthesis.pause();
+      narrPausada = true;
+    } else {
+      detenerVoz();
+    }
+    isPlayingAudio = false;
+    setPlayButtonsLabel('PLAY');
+  }
+
+  function seleccionarPasoGuia(index) {
+    const mueble = MUEBLES_DB[muebleActualId];
+    if (!mueble || !mueble.pasos[index]) return;
+
+    pasoIndiceActual = index;
+    const total = mueble.pasos.length;
+    const paso = mueble.pasos[index];
+
+    document.getElementById('step-pill-label').textContent = `Paso ${index + 1} de ${total}`;
+    document.getElementById('step-title-label').textContent = paso.titulo;
+    document.getElementById('guia3d-step-desc').textContent = paso.desc;
+
+    // Actualizar vista previa de accesibilidad con el paso actual
+    const prevTag = document.getElementById('acc-preview-step-tag');
+    const prevText = document.getElementById('acc-preview-step-text');
+    if (prevTag) prevTag.textContent = `Paso ${index + 1} (${mueble.nombre})`;
+    if (prevText) prevText.textContent = (paso.transcripcion && paso.transcripcion[0]) ? paso.transcripcion[0] : paso.desc;
+
+    const pct = Math.round(((index + 1) / total) * 100);
+    document.getElementById('step-progress-fill').style.width = `${pct}%`;
+
+    document.querySelectorAll('#guia3d-steps-buttons .v-thumb').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === index);
     });
 
-    document.getElementById('desktop-sidebar')?.classList.remove('open');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    document.dispatchEvent(new CustomEvent('ez:view', { detail: { viewId } }));
+    renderAudioGuiaTranscript();
+    resetAudioPlayer(paso.duracion);
   }
 
-  document.addEventListener('click', (e) => {
-    const trigger = e.target.closest('[data-view]');
-    if (!trigger) return;
-    e.preventDefault();
+  function renderBotonesPasosGuia() {
+    const container = document.getElementById('guia3d-steps-buttons');
+    const mueble = MUEBLES_DB[muebleActualId];
+    if (!container || !mueble) return;
 
-    if (trigger.dataset.mueble && MUEBLES_DB[trigger.dataset.mueble]) {
-      selectMueble(trigger.dataset.mueble);
+    container.innerHTML = '';
+    mueble.pasos.forEach((_, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'v-thumb' + (idx === 0 ? ' active' : '');
+      btn.textContent = `P${idx + 1}`;
+      btn.addEventListener('click', () => seleccionarPasoGuia(idx));
+      container.appendChild(btn);
+    });
+  }
+
+  function renderHerrajesTabContent(hwKey) {
+    const mueble = MUEBLES_DB[muebleActualId];
+    if (!mueble || !mueble.herrajesCompatibles) return;
+
+    const grupo = mueble.herrajesCompatibles[hwKey];
+    if (!grupo) return;
+
+    document.querySelectorAll('#herrajes-tabs-row .cat-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.hwKey === hwKey);
+    });
+
+    const grid = document.getElementById('herrajes-cards-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      grupo.opciones.forEach((op, idx) => {
+        const badgeCode = idx === 0 ? 'ORIGINAL' : `ALTERNATIVA ${idx}`;
+        let compatClass = 'compat-green';
+        if (op.compatibilidad < 75) compatClass = 'compat-red';
+        else if (op.compatibilidad < 85) compatClass = 'compat-amber';
+
+        const card = document.createElement('div');
+        card.className = 'surface-card';
+        card.innerHTML = `
+          <div class="hw-badge-stage">
+            <span class="hw-code-chip">${badgeCode}</span>
+            <span class="hw-measure-text">${op.medida}</span>
+          </div>
+          <h3>${op.nombre}</h3>
+          <span class="soft-blue-pill" style="margin: 0.4rem 0;">${op.rol}</span>
+          <div><span class="${compatClass}">${op.compatibilidad}% compatible</span></div>
+        `;
+        grid.appendChild(card);
+      });
     }
-    navigateTo(trigger.dataset.view);
-  });
 
-  document.getElementById('btn-mobile-menu')?.addEventListener('click', () => {
-    document.getElementById('desktop-sidebar')?.classList.toggle('open');
-  });
+    const banner = document.getElementById('herrajes-security-banner');
+    const secTitle = document.getElementById('herrajes-security-title');
+    const secDesc = document.getElementById('herrajes-security-desc');
+    if (banner && secTitle && secDesc) {
+      banner.classList.toggle('warn', grupo.seguridadNivel === 'warn');
+      secTitle.textContent = grupo.seguridadTitulo;
+      secDesc.textContent = grupo.seguridadTexto;
+    }
+  }
 
-  /* ---------------------------------------------------------
-     5. SELECCION DE MUEBLE Y SINCRONIZACION TOTAL
-        (Proyectos, Guia 3D, Realidad Aumentada, Audio-guia, Herrajes)
-  --------------------------------------------------------- */
-  function selectMueble(muebleId) {
-    const m = MUEBLES_DB[muebleId];
+  function renderHerrajesMueble() {
+    const mueble = MUEBLES_DB[muebleActualId];
+    if (!mueble || !mueble.herrajesCompatibles) return;
+
+    const heading = document.getElementById('herrajes-main-heading');
+    if (heading) heading.textContent = `Herrajes alternativos - ${mueble.nombre}`;
+
+    const sub = document.getElementById('herrajes-subtitle');
+    if (sub) sub.textContent = `Herrajes requeridos para ${mueble.nombre}: ${mueble.herrajes}`;
+
+    const tabsRow = document.getElementById('herrajes-tabs-row');
+    if (!tabsRow) return;
+
+    const keys = Object.keys(mueble.herrajesCompatibles);
+    tabsRow.innerHTML = '';
+
+    keys.forEach((key, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cat-pill' + (idx === 0 ? ' active' : '');
+      btn.dataset.hwKey = key;
+      btn.textContent = mueble.herrajesCompatibles[key].etiqueta;
+      btn.addEventListener('click', () => renderHerrajesTabContent(key));
+      tabsRow.appendChild(btn);
+    });
+
+    if (keys.length > 0) {
+      renderHerrajesTabContent(keys[0]);
+    }
+  }
+
+  function cargarMueble(id, customImgSrc) {
+    const m = MUEBLES_DB[id];
     if (!m) return;
 
-    state.currentMuebleId = muebleId;
-    state.currentStepIndex = 0;
-    state.rotationDeg = 0;
-    state.isZoomed = false;
-    state.arZoom = 1;
-    state.arRotate = 0;
-    stopAudioPlayback();
+    muebleActualId = id;
+    imagenMuebleActual = customImgSrc || m.img;
 
-    // A) Vista Proyectos / Ficha Tecnica
     document.getElementById('ficha-title').textContent = m.nombre;
     document.getElementById('ficha-subtitle').textContent = m.subtitulo;
     document.getElementById('ficha-time').textContent = m.tiempo;
     document.getElementById('ficha-diff').textContent = m.dificultad;
-    document.getElementById('ficha-hw').textContent = m.herrajesResumen;
+    document.getElementById('ficha-hw').textContent = m.herrajes;
     document.getElementById('ficha-alto').textContent = m.alto;
     document.getElementById('ficha-ancho').textContent = m.ancho;
     document.getElementById('ficha-fondo').textContent = m.fondo;
 
     const fichaImg = document.getElementById('ficha-img');
-    const fichaFallback = document.getElementById('ficha-img-fallback');
     if (fichaImg) {
       fichaImg.style.display = 'block';
-      fichaImg.src = m.imagen;
-      if (fichaFallback) {
-        fichaFallback.textContent = m.imagenFallback;
-        fichaFallback.parentElement.style.display = 'none';
-      }
+      fichaImg.src = imagenMuebleActual;
     }
 
-    // B) Vista Guia 3D
     document.getElementById('guia3d-main-heading').textContent = `Guía 3D - Paso a paso (${m.nombre})`;
     const guiaImg = document.getElementById('guia3d-img');
-    const guiaFallback = document.getElementById('guia3d-img-fallback');
     if (guiaImg) {
       guiaImg.style.display = 'block';
-      guiaImg.src = m.imagen;
+      guiaImg.src = imagenMuebleActual;
       guiaImg.style.transform = 'rotate(0deg) scale(1)';
-      if (guiaFallback) guiaFallback.parentElement.style.display = 'none';
     }
+    rot = 0;
+    zoomed = false;
+    renderBotonesPasosGuia();
+    seleccionarPasoGuia(0);
 
-    // Generar botones dinamicos de pasos (1..N)
-    const stepsBtnsWrap = document.getElementById('guia3d-steps-buttons');
-    if (stepsBtnsWrap) {
-      stepsBtnsWrap.innerHTML = m.pasos.map((_, idx) => `
-        <button class="thumb-step-btn ${idx === 0 ? 'active' : ''}" data-step="${idx}">Paso ${idx + 1}</button>
-      `).join('');
-    }
+    const arHint = document.getElementById('ar-hint-text');
+    if (arHint) arHint.textContent = `Apunta al piso para colocar: ${m.nombre}`;
 
-    // C) Vista Realidad Aumentada
-    document.getElementById('ar-main-heading').textContent = `Realidad Aumentada - ${m.nombre}`;
     const arImg = document.getElementById('ar-img');
     if (arImg) {
       arImg.style.display = 'block';
-      arImg.src = m.imagen;
-      arImg.style.transform = 'scale(1) rotate(0deg)';
+      arImg.src = imagenMuebleActual;
     }
 
-    // D) Vista Audio-guia
-    document.getElementById('audioguia-main-heading').textContent = `Audio-guía - ${m.nombre}`;
-    const audioList = document.getElementById('audio-steps-list');
-    if (audioList) {
-      audioList.innerHTML = m.pasos.map((txt, idx) => `
-        <button class="audio-step-item ${idx === 0 ? 'active' : ''}" data-step="${idx}">
-          <strong>Paso ${idx + 1}:</strong> ${txt}
-        </button>
-      `).join('');
-    }
-
-    // E) Vista Herrajes Alternativos (segun el mueble)
-    document.getElementById('herrajes-main-heading').textContent = `Herrajes alternativos - ${m.nombre}`;
-    document.getElementById('herrajes-subtitle').textContent = `Equivalencias compatibles para ${m.nombre} (${m.herrajesResumen})`;
-    renderHerrajesForMueble(m);
-
-    // Sincronizar paso 1 en Guia 3D, Audio-guia y Accesibilidad
-    updateStepUI();
-    document.dispatchEvent(new CustomEvent('ez:mueble', { detail: { muebleId } }));
+    renderHerrajesMueble();
   }
 
-  /* ---------------------------------------------------------
-     6. LOGICA DE PASOS SINCRONIZADOS (GUIA 3D + AUDIO-GUIA + VISTA PREVIA)
-  --------------------------------------------------------- */
-  function updateStepUI() {
-    const m = MUEBLES_DB[state.currentMuebleId];
-    if (!m) return;
+  cargarMueble('m1');
 
-    const total = m.pasos.length;
-    if (state.currentStepIndex < 0) state.currentStepIndex = 0;
-    if (state.currentStepIndex >= total) state.currentStepIndex = total - 1;
+  function switchView(targetId) {
+    if (targetId !== 'view-guia3d' && targetId !== 'view-audioguia' && isPlayingAudio) {
+      pauseAudioPlayback();
+    }
 
-    const idx = state.currentStepIndex;
-    const rawStep = m.pasos[idx];
-    const parts = rawStep.split(':');
-    const stepShortTitle = parts[0] || `Paso ${idx + 1}`;
-    const stepBody = parts.slice(1).join(':').trim() || rawStep;
-    const pct = Math.round(((idx + 1) / total) * 100);
+    views.forEach(v => v.classList.remove('active'));
+    const target = document.getElementById(targetId);
+    if (target) target.classList.add('active');
 
-    // Guia 3D
-    document.getElementById('step-pill-label').textContent = `Paso ${idx + 1} de ${total}`;
-    document.getElementById('step-title-label').textContent = stepShortTitle;
-    document.getElementById('guia3d-step-desc').textContent = stepBody;
-    document.getElementById('step-progress-fill').style.width = `${pct}%`;
+    if (targetId === 'view-editar-perfil') {
+      document.getElementById('edit-prof-name').value = document.getElementById('profile-display-name').textContent;
+      document.getElementById('edit-prof-email').value = document.getElementById('profile-display-email').textContent;
+      document.getElementById('edit-profile-error').classList.add('hidden');
+    }
 
-    document.querySelectorAll('.thumb-step-btn').forEach(btn => {
-      btn.classList.toggle('active', Number(btn.dataset.step) === idx);
+    if (targetId === 'view-cambiar-avatar') {
+      const currentAvatar = document.getElementById('profile-main-avatar');
+      if (currentAvatar && currentAvatar.src) {
+        document.getElementById('avatar-preview-img').src = currentAvatar.src;
+      }
+    }
+
+    const navTarget = (targetId === 'view-editar-perfil' || targetId === 'view-cambiar-avatar') ? 'view-perfil' : targetId;
+    navItems.forEach(btn => btn.classList.toggle('active', btn.dataset.view === navTarget));
+    mobBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.view === navTarget));
+    if (sidebar) sidebar.classList.remove('open');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('[data-view]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (el.dataset.mueble) {
+        const cardImg = el.querySelector('img');
+        const imgSrc = cardImg ? cardImg.getAttribute('src') : null;
+        cargarMueble(el.dataset.mueble, imgSrc);
+      }
+      switchView(el.dataset.view);
     });
-
-    // Audio-guia sincronizada con el paso seleccionado
-    document.getElementById('audioguia-subtitle').textContent = `Escucha las instrucciones del Paso ${idx + 1} de ${total} (${stepShortTitle})`;
-    document.getElementById('audioguia-transcript-heading').textContent = `Paso ${idx + 1} de ${total}: ${stepShortTitle}`;
-    document.querySelectorAll('.audio-step-item').forEach(btn => {
-      btn.classList.toggle('active', Number(btn.dataset.step) === idx);
-    });
-
-    // Vista previa en Accesibilidad Visual
-    const accTag = document.getElementById('acc-preview-step-tag');
-    const accText = document.getElementById('acc-preview-step-text');
-    if (accTag) accTag.textContent = `${m.nombre} - Paso ${idx + 1}`;
-    if (accText) accText.textContent = rawStep;
-    document.dispatchEvent(new CustomEvent('ez:step', { detail: { muebleId: state.currentMuebleId, stepIndex: idx } }));
-  }
-
-  // Click en miniaturas de pasos de Guia 3D
-  document.getElementById('guia3d-steps-buttons')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('.thumb-step-btn');
-    if (!btn) return;
-    stopAudioPlayback();
-    state.currentStepIndex = Number(btn.dataset.step);
-    updateStepUI();
   });
 
-  // Click en lista de pasos de Audio-guia (selecciona el paso y lo reproduce)
-  document.getElementById('audio-steps-list')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('.audio-step-item');
-    if (!btn) return;
-    state.currentStepIndex = Number(btn.dataset.step);
-    updateStepUI();
-    speakCurrentStep();
+  const btnMenu = document.getElementById('btn-mobile-menu');
+  if (btnMenu && sidebar) {
+    btnMenu.addEventListener('click', () => sidebar.classList.toggle('open'));
+  }
+
+  // Controles de transformacion de la imagen 3D
+  const guiaImgEl = document.getElementById('guia3d-img');
+
+  function applyImageTransform() {
+    if (!guiaImgEl) return;
+    const scaleVal = zoomed ? 1.25 : 1;
+    guiaImgEl.style.transform = `rotate(${rot}deg) scale(${scaleVal})`;
+  }
+
+  document.getElementById('btn-rotate-3d').addEventListener('click', () => {
+    rot = (rot + 90) % 360;
+    applyImageTransform();
   });
 
-  document.getElementById('btn-step-prev')?.addEventListener('click', () => {
-    stopAudioPlayback();
-    state.currentStepIndex--;
-    updateStepUI();
+  document.getElementById('btn-prev-angle').addEventListener('click', () => {
+    rot = (rot - 45 + 360) % 360;
+    applyImageTransform();
   });
 
-  document.getElementById('btn-step-next')?.addEventListener('click', () => {
-    stopAudioPlayback();
-    state.currentStepIndex++;
-    updateStepUI();
+  document.getElementById('btn-next-angle').addEventListener('click', () => {
+    rot = (rot + 45) % 360;
+    applyImageTransform();
   });
 
-  /* ---------------------------------------------------------
-     7. HERRAJES ALTERNATIVOS DINAMICOS POR MUEBLE
-  --------------------------------------------------------- */
-  function renderHerrajesForMueble(mueble) {
-    const categories = Object.keys(mueble.herrajesDetalle);
-    state.currentHwCategory = categories[0];
-
-    const tabsRow = document.getElementById('herrajes-tabs-row');
-    tabsRow.innerHTML = categories.map((cat, i) => `
-      <button class="cat-pill ${i === 0 ? 'active' : ''}" data-hwcat="${cat}">${cat}</button>
-    `).join('');
-
-    renderHerrajeCategoryCards(mueble, state.currentHwCategory);
-  }
-
-  function renderHerrajeCategoryCards(mueble, category) {
-    const data = mueble.herrajesDetalle[category];
-    if (!data) return;
-
-    const grid = document.getElementById('herrajes-cards-grid');
-    grid.innerHTML = data.items.map(item => `
-      <article class="surface-card">
-        <div class="hw-card-top">
-          <h3>${item.nombre}</h3>
-          <span class="badge-green">${item.badge}</span>
-        </div>
-        <p class="hw-dims">${item.dims}</p>
-        <p class="subtitle" style="margin-top:0.5rem;">${item.uso}</p>
-      </article>
-    `).join('');
-
-    document.getElementById('herrajes-security-title').textContent = `${mueble.nombre} — ${category}`;
-    document.getElementById('herrajes-security-desc').textContent = data.seguridad;
-    document.dispatchEvent(new CustomEvent('ez:herrajes', { detail: { muebleId: mueble.id, category } }));
-  }
-
-  document.getElementById('herrajes-tabs-row')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-hwcat]');
-    if (!btn) return;
-    document.querySelectorAll('#herrajes-tabs-row .cat-pill').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.currentHwCategory = btn.dataset.hwcat;
-    renderHerrajeCategoryCards(MUEBLES_DB[state.currentMuebleId], state.currentHwCategory);
+  document.getElementById('btn-toggle-wire').addEventListener('click', () => {
+    zoomed = !zoomed;
+    applyImageTransform();
   });
 
-  /* ---------------------------------------------------------
-     8. AUDIO DE VOZ HUMANA REAL (WEB SPEECH API EN ESPANOL)
-  --------------------------------------------------------- */
-  let preferredSpanishVoice = null;
+  document.getElementById('btn-fit-view').addEventListener('click', () => {
+    rot = 0;
+    zoomed = false;
+    applyImageTransform();
+  });
 
-  function loadBestSpanishVoice() {
-    if (!('speechSynthesis' in window)) return;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return;
-
-    // Priorizar voces naturales en espanol latinoamericano o espanol de Espana
-    const esVoices = voices.filter(v => v.lang.toLowerCase().startsWith('es'));
-    preferredSpanishVoice =
-      esVoices.find(v => /natural|google|microsoft|sabina|dalia|paulina|monica|jorge|helena/i.test(v.name)) ||
-      esVoices.find(v => /es-pe|es-mx|es-us|es-419|es-es/i.test(v.lang)) ||
-      esVoices[0] ||
-      null;
-  }
-
-  if ('speechSynthesis' in window) {
-    loadBestSpanishVoice();
-    window.speechSynthesis.onvoiceschanged = loadBestSpanishVoice;
-  }
-
-  function stopAudioPlayback() {
-    state.isPlaying = false;
-    clearInterval(state.audioProgressTimer);
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-
-    const playBtn1 = document.getElementById('btn-play-step');
-    const playBtn2 = document.getElementById('btn-speak-step');
-    if (playBtn1) playBtn1.textContent = 'PLAY';
-    if (playBtn2) playBtn2.textContent = 'PLAY';
-    document.querySelectorAll('.audio-step-item').forEach(el => el.classList.remove('reading'));
-  }
-
-  function speakCurrentStep() {
-    const m = MUEBLES_DB[state.currentMuebleId];
-    if (!m) return;
-
-    if (state.isPlaying) {
-      stopAudioPlayback();
-      return;
-    }
-
-    const rawText = m.pasos[state.currentStepIndex];
-    const cleanSpeechText = `${m.nombre}. Paso ${state.currentStepIndex + 1} de ${m.pasos.length}. ${rawText}`;
-
-    state.isPlaying = true;
-    const playBtn1 = document.getElementById('btn-play-step');
-    const playBtn2 = document.getElementById('btn-speak-step');
-    if (playBtn1) playBtn1.textContent = 'STOP';
-    if (playBtn2) playBtn2.textContent = 'STOP';
-
-    let progress = 0;
-    const fill1 = document.getElementById('audio-progress-fill');
-    const fill2 = document.getElementById('audioguia-progress-fill');
-    const time1 = document.getElementById('audio-time-display');
-    const time2 = document.getElementById('audioguia-time-display');
-
-    clearInterval(state.audioProgressTimer);
-    state.audioProgressTimer = setInterval(() => {
-      progress = Math.min(progress + 4, 95);
-      if (fill1) fill1.style.width = `${progress}%`;
-      if (fill2) fill2.style.width = `${progress}%`;
-      const secs = Math.floor((progress / 100) * 15);
-      const label = `00:${String(secs).padStart(2, '0')} / 00:15`;
-      if (time1) time1.textContent = label;
-      if (time2) time2.textContent = label;
-    }, 350);
-
-    const activeRow = document.querySelector(`.audio-step-item[data-step="${state.currentStepIndex}"]`);
-    if (activeRow) activeRow.classList.add('reading');
-
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      loadBestSpanishVoice();
-
-      const parts = cleanSpeechText.split(/(?<=[.!?])\s+/).filter(Boolean);
-      let idx = 0;
-
-      const speakNext = () => {
-        if (!state.isPlaying || idx >= parts.length) {
-          if (fill1) fill1.style.width = '100%';
-          if (fill2) fill2.style.width = '100%';
-          stopAudioPlayback();
-          return;
-        }
-        const utter = new SpeechSynthesisUtterance(parts[idx++]);
-        utter.lang = preferredSpanishVoice?.lang || 'es-PE';
-        if (preferredSpanishVoice) utter.voice = preferredSpanishVoice;
-        utter.rate = state.speechRate;
-        utter.pitch = 1.02;
-        utter.onend = speakNext;
-        utter.onerror = () => stopAudioPlayback();
-        window.speechSynthesis.speak(utter);
-      };
-      speakNext();
+  // Controles de reproduccion en Guía 3D
+  document.getElementById('btn-play-step').addEventListener('click', () => {
+    if (isPlayingAudio) {
+      pauseAudioPlayback();
     } else {
-      setTimeout(() => stopAudioPlayback(), 4000);
+      startAudioPlayback();
     }
-  }
+  });
 
-  document.getElementById('btn-play-step')?.addEventListener('click', speakCurrentStep);
-  document.getElementById('btn-speak-step')?.addEventListener('click', speakCurrentStep);
-  document.getElementById('btn-step-pause')?.addEventListener('click', stopAudioPlayback);
+  document.getElementById('btn-step-pause').addEventListener('click', pauseAudioPlayback);
 
+  document.getElementById('btn-step-prev').addEventListener('click', () => {
+    if (audioElapsed > 5) {
+      // Rebobinar: vuelve a narrar el paso desde el principio
+      detenerVoz();
+      audioElapsed = 0;
+      updateAudioUI();
+      startAudioPlayback();
+    } else if (pasoIndiceActual > 0) {
+      seleccionarPasoGuia(pasoIndiceActual - 1);
+    } else {
+      audioElapsed = 0;
+      updateAudioUI();
+    }
+  });
+
+  document.getElementById('btn-step-next').addEventListener('click', () => {
+    const totalPasos = MUEBLES_DB[muebleActualId].pasos.length;
+    if (pasoIndiceActual < totalPasos - 1) {
+      seleccionarPasoGuia(pasoIndiceActual + 1);
+    } else {
+      detenerVoz();
+      audioElapsed = audioDuration;
+      updateAudioUI();
+    }
+  });
+
+  // Audio-guía reproductor y velocidad de voz
   document.querySelectorAll('.speed-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.speed-pill').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      state.speechRate = parseFloat(btn.dataset.rate) || 1;
-      if (state.isPlaying) {
-        stopAudioPlayback();
-        speakCurrentStep();
-      }
+      speechRate = parseFloat(btn.dataset.rate);
+      if (!isPlayingAudio && !narrPausada) { audioDuration = estimarDuracion(); updateAudioUI(); }
     });
   });
 
-  /* ---------------------------------------------------------
-     9. CONTROLES VISOR 3D Y REALIDAD AUMENTADA
-  --------------------------------------------------------- */
-  function applyViewerTransform() {
-    const img = document.getElementById('guia3d-img');
-    if (!img) return;
-    const scale = state.isZoomed ? 1.25 : 1;
-    img.style.transform = `rotate(${state.rotationDeg}deg) scale(${scale})`;
-  }
-
-  document.getElementById('btn-prev-angle')?.addEventListener('click', () => {
-    state.rotationDeg -= 45;
-    applyViewerTransform();
-  });
-
-  document.getElementById('btn-next-angle')?.addEventListener('click', () => {
-    state.rotationDeg += 45;
-    applyViewerTransform();
-  });
-
-  document.getElementById('btn-fit-view')?.addEventListener('click', () => {
-    clearInterval(state.autoRotateTimer);
-    state.autoRotateTimer = null;
-    state.rotationDeg = 0;
-    state.isZoomed = false;
-    document.getElementById('btn-rotate-3d')?.classList.remove('active');
-    document.getElementById('btn-toggle-wire')?.classList.remove('active');
-    applyViewerTransform();
-  });
-
-  document.getElementById('btn-rotate-3d')?.addEventListener('click', function () {
-    if (state.autoRotateTimer) {
-      clearInterval(state.autoRotateTimer);
-      state.autoRotateTimer = null;
-      this.classList.remove('active');
+  document.getElementById('btn-speak-step').addEventListener('click', () => {
+    if (isPlayingAudio) {
+      pauseAudioPlayback();
     } else {
-      this.classList.add('active');
-      state.autoRotateTimer = setInterval(() => {
-        state.rotationDeg += 15;
-        applyViewerTransform();
-      }, 150);
+      startAudioPlayback();
     }
   });
 
-  document.getElementById('btn-toggle-wire')?.addEventListener('click', function () {
-    state.isZoomed = !state.isZoomed;
-    this.classList.toggle('active', state.isZoomed);
-    applyViewerTransform();
-  });
+  // Modal
+  const modalOverlay = document.getElementById('modal-overlay');
+  function openModal(title, html) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = html;
+    modalOverlay.classList.remove('hidden');
+  }
+  document.getElementById('btn-close-modal').addEventListener('click', () => modalOverlay.classList.add('hidden'));
 
-  // Realidad Aumentada: Escalar, Rotar y Superficie
-  function applyArTransform() {
-    const arImg = document.getElementById('ar-img');
-    if (!arImg) return;
-    arImg.style.transform = `scale(${state.arZoom}) rotate(${state.arRotate}deg)`;
+  // Guardar cambios de Editar Perfil
+  const editProfileForm = document.getElementById('edit-profile-form');
+  if (editProfileForm) {
+    editProfileForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newName = document.getElementById('edit-prof-name').value.trim();
+      const newEmail = document.getElementById('edit-prof-email').value.trim();
+      const errBox = document.getElementById('edit-profile-error');
+
+      if (!newName || !newEmail.includes('@')) {
+        errBox.textContent = 'Ingresa un nombre y un correo electronico valido.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      document.getElementById('profile-display-name').textContent = newName;
+      document.getElementById('profile-display-email').textContent = newEmail;
+      document.getElementById('topbar-user-name').textContent = newName;
+      document.getElementById('home-greeting-title').textContent = `Hola, ${newName}`;
+      document.getElementById('home-breadcrumb-name').textContent = `Hola, ${newName}`;
+
+      switchView('view-perfil');
+      openModal('Perfil actualizado', `<p>Tus datos se guardaron correctamente como <strong>${newName}</strong>.</p>`);
+    });
   }
 
-  document.getElementById('btn-ar-scale')?.addEventListener('click', () => {
-    state.arZoom = state.arZoom >= 1.4 ? 0.85 : Number((state.arZoom + 0.25).toFixed(2));
-    applyArTransform();
-  });
+  // Cambiar Avatar
+  let pendingAvatarSrc = null;
+  const inputAvatarFile = document.getElementById('input-avatar-file');
+  const avatarPreviewImg = document.getElementById('avatar-preview-img');
 
-  document.getElementById('btn-ar-rotate')?.addEventListener('click', () => {
-    state.arRotate += 45;
-    applyArTransform();
-  });
+  if (inputAvatarFile) {
+    inputAvatarFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('avatar-file-label').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        pendingAvatarSrc = ev.target.result;
+        avatarPreviewImg.src = pendingAvatarSrc;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
-  document.getElementById('btn-ar-reset')?.addEventListener('click', () => {
-    state.arZoom = 1;
-    state.arRotate = 0;
-    applyArTransform();
-  });
-
-  document.querySelectorAll('.surface-opt').forEach(btn => {
+  document.querySelectorAll('.preset-avatar-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.surface-opt').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const hint = document.getElementById('ar-hint-text');
-      const stage = document.getElementById('ar-camera-stage');
-      if (hint) hint.textContent = `Superficie activa: ${btn.dataset.surface} — Modelo anclado`;
-      if (stage) {
-        const bgMap = { Piso: '#1E293B', Mesa: '#334155', Pared: '#0F172A' };
-        stage.style.background = bgMap[btn.dataset.surface] || '#1E293B';
-      }
+      pendingAvatarSrc = btn.dataset.src;
+      avatarPreviewImg.src = pendingAvatarSrc;
     });
   });
 
-  /* ---------------------------------------------------------
-     10. MODO ACCESIBILIDAD VISUAL (TEMA CLARO/OSCURO + TAMANO INSTRUCCIONES)
-  --------------------------------------------------------- */
-  function applyAccessibilitySettings() {
-    document.body.classList.remove('theme-light', 'theme-dark', 'contrast-high', 'font-normal', 'font-large', 'font-xlarge');
+  const btnSaveAvatar = document.getElementById('btn-save-avatar');
+  if (btnSaveAvatar) {
+    btnSaveAvatar.addEventListener('click', () => {
+      if (pendingAvatarSrc) {
+        const mainAvatar = document.getElementById('profile-main-avatar');
+        mainAvatar.style.display = 'block';
+        mainAvatar.src = pendingAvatarSrc;
 
-    if (!state.accMasterEnabled) {
-      document.body.classList.add('theme-light', 'font-normal');
-      return;
-    }
-
-    document.body.classList.add(state.accTheme === 'dark' ? 'theme-dark' : 'theme-light');
-    if (state.accContrast === 'high') {
-      document.body.classList.add('contrast-high');
-    }
-    document.body.classList.add(state.accFontClass);
-
-    // Actualizar tarjeta de vista previa en vivo
-    const previewBox = document.getElementById('acc-preview-box');
-    const previewHeading = document.getElementById('acc-preview-heading');
-    const previewStepText = document.getElementById('acc-preview-step-text');
-    const pctLabel = document.getElementById('acc-size-pct-label');
-
-    if (pctLabel) pctLabel.textContent = state.accFontPct;
-    if (previewBox) {
-      previewBox.classList.toggle('preview-light-mode', state.accTheme === 'light');
-    }
-
-    const scaleMap = { 'font-normal': '1rem', 'font-large': '1.22rem', 'font-xlarge': '1.42rem' };
-    const headMap = { 'font-normal': '1.25rem', 'font-large': '1.48rem', 'font-xlarge': '1.7rem' };
-    if (previewStepText) previewStepText.style.fontSize = scaleMap[state.accFontClass];
-    if (previewHeading) previewHeading.style.fontSize = headMap[state.accFontClass];
+        const topbarWrap = document.getElementById('topbar-avatar-wrap');
+        topbarWrap.innerHTML = `<img src="${pendingAvatarSrc}" alt="Avatar" />`;
+      }
+      switchView('view-perfil');
+      openModal('Avatar actualizado', '<p>Tu nueva foto de perfil se aplico correctamente.</p>');
+    });
   }
 
-  document.getElementById('chk-acc-master')?.addEventListener('change', (e) => {
-    state.accMasterEnabled = e.target.checked;
-    applyAccessibilitySettings();
+  // Buscador y QR
+  const searchForm = document.getElementById('global-search-form');
+  if (searchForm) {
+    searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('global-search-input').value.trim();
+      if (q) switchView('view-catalogo');
+    });
+  }
+
+  document.getElementById('btn-open-qr').addEventListener('click', () => {
+    openModal('Escanear QR', '<p>Apunta la camara al codigo QR de tu caja para cargar el manual 3D.</p>');
   });
+
+  // Accesibilidad Visual: interruptor maestro, tamano de texto, tema y contraste
+  const chkAccMaster = document.getElementById('chk-acc-master');
+  if (chkAccMaster) {
+    chkAccMaster.addEventListener('change', applyAccessibilitySettings);
+  }
 
   document.querySelectorAll('.acc-size-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.acc-size-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      state.accFontClass = btn.dataset.size;
-      const pct = btn.dataset.pct;
-      state.accFontPct = pct === '+0%' ? '+0% (Tamano estandar)' : `${pct} (Instrucciones ampliadas)`;
+      accFontSizeClass = btn.dataset.size;
       applyAccessibilitySettings();
     });
   });
@@ -804,7 +1126,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.acc-theme-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      state.accTheme = btn.dataset.theme;
+      accThemeMode = btn.dataset.theme;
       applyAccessibilitySettings();
     });
   });
@@ -813,190 +1135,45 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.acc-contrast-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      state.accContrast = btn.dataset.contrast;
+      accContrastMode = btn.dataset.contrast;
       applyAccessibilitySettings();
     });
   });
 
-  /* ---------------------------------------------------------
-     11. CATALOGO, BUSCADOR, QR, PERFIL Y SOPORTE TECNICO
-  --------------------------------------------------------- */
-  document.querySelectorAll('.cat-pill[data-filter]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.cat-pill[data-filter]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const filter = btn.dataset.filter;
+  applyAccessibilitySettings();
+
+  // Catálogo filtros
+  document.querySelectorAll('#view-catalogo .cat-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('#view-catalogo .cat-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      const f = pill.dataset.filter;
       document.querySelectorAll('.catalog-item-card').forEach(card => {
-        card.style.display = (filter === 'todos' || card.dataset.category === filter) ? 'block' : 'none';
+        card.style.display = (f === 'todos' || card.dataset.category === f) ? 'block' : 'none';
       });
     });
-  });
-
-  document.getElementById('global-search-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const q = document.getElementById('global-search-input').value.trim().toLowerCase();
-    if (!q) return;
-
-    const foundEntry = Object.values(MUEBLES_DB).find(m =>
-      m.nombre.toLowerCase().includes(q) || m.herrajesResumen.toLowerCase().includes(q)
-    );
-
-    if (foundEntry) {
-      selectMueble(foundEntry.id);
-      navigateTo('view-proyectos');
-    } else {
-      navigateTo('view-catalogo');
-    }
-  });
-
-  document.getElementById('btn-open-qr')?.addEventListener('click', () => {
-    openModal('ESCANEAR CODIGO QR DE CAJA', `
-      <p class="subtitle">Simula el escaneo rapido de una etiqueta de caja EZASSEMBLY:</p>
-      <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.85rem;">
-        <button class="btn-bright-blue" onclick="document.getElementById('btn-close-modal').click(); document.querySelector('[data-mueble=m1]').click();">Cargar Escritorio Nórdico (EZ-104)</button>
-        <button class="soft-back-btn" onclick="document.getElementById('btn-close-modal').click(); document.querySelector('[data-mueble=m4]').click();">Cargar Cómoda 6 Cajones (EZ-208)</button>
-      </div>
-    `);
   });
 
   // Cargar instrucciones
-  document.getElementById('btn-upload-pdf')?.addEventListener('click', () => {
-    openModal('INSERTAR MANUAL PDF', `
-      <p class="subtitle">Selecciona un manual PDF desde tu dispositivo para extraer piezas y pasos 3D:</p>
-      <input type="file" accept=".pdf" style="margin:0.85rem 0; width:100%;" />
-      <button class="btn-bright-blue full-width" id="confirm-pdf-sim">Procesar manual ahora</button>
-    `);
-    setTimeout(() => {
-      document.getElementById('confirm-pdf-sim')?.addEventListener('click', () => {
-        closeModal();
-        selectMueble('m1');
-        navigateTo('view-proyectos');
-      });
-    }, 50);
+  ['btn-upload-pdf', 'btn-upload-photo', 'btn-upload-audio'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => switchView('view-guia3d'));
   });
 
-  document.getElementById('btn-upload-photo')?.addEventListener('click', () => {
-    openModal('CAPTURAR MANUAL CON CAMARA', `
-      <p class="subtitle">Enfoca la hoja de instrucciones o etiqueta del mueble para reconocer los pasos.</p>
-      <button class="btn-bright-blue full-width" style="margin-top:0.9rem;" id="confirm-cam-sim">Simular captura exitosa</button>
-    `);
-    setTimeout(() => {
-      document.getElementById('confirm-cam-sim')?.addEventListener('click', () => {
-        closeModal();
-        selectMueble('m2');
-        navigateTo('view-proyectos');
-      });
-    }, 50);
-  });
-
-  document.getElementById('btn-upload-audio')?.addEventListener('click', () => {
-    navigateTo('view-audioguia');
-    speakCurrentStep();
-  });
-
-  // Editar Perfil
-  document.getElementById('edit-profile-form')?.addEventListener('submit', (e) => {
+  // Soporte Técnico formulario
+  document.getElementById('support-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const newName = document.getElementById('edit-prof-name').value.trim();
-    const newEmail = document.getElementById('edit-prof-email').value.trim();
-    const errBox = document.getElementById('edit-profile-error');
-
-    if (newName.length < 3) {
-      errBox.textContent = 'Ingresa un nombre completo valido (minimo 3 caracteres).';
-      errBox.classList.remove('hidden');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
-      errBox.textContent = 'Ingresa un correo electronico valido.';
-      errBox.classList.remove('hidden');
-      return;
-    }
-
-    errBox.classList.add('hidden');
-    userProfile.fullName = newName;
-    userProfile.name = newName.split(' ')[0];
-    userProfile.email = newEmail;
-    saveProfileToStorage();
-
-    openModal('PERFIL ACTUALIZADO', `<p class="subtitle">Tus datos de perfil se guardaron correctamente.</p>`);
-    navigateTo('view-perfil');
-  });
-
-  // Cambiar Avatar (archivo local o avatar predefinido)
-  document.getElementById('input-avatar-file')?.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    document.getElementById('avatar-file-label').textContent = `Archivo: ${file.name}`;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      state.pendingAvatarSrc = ev.target.result;
-      document.getElementById('avatar-preview-img').src = state.pendingAvatarSrc;
-    };
-    reader.readAsDataURL(file);
-  });
-
-  document.querySelectorAll('.preset-avatar-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.preset-avatar-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.pendingAvatarSrc = btn.dataset.src;
-      document.getElementById('avatar-preview-img').src = state.pendingAvatarSrc;
-    });
-  });
-
-  document.getElementById('btn-save-avatar')?.addEventListener('click', () => {
-    userProfile.avatar = state.pendingAvatarSrc;
-    saveProfileToStorage();
-    openModal('AVATAR ACTUALIZADO', `<p class="subtitle">Tu imagen de perfil ha sido actualizada en toda la plataforma.</p>`);
-    navigateTo('view-perfil');
-  });
-
-  // Cerrar sesion / Restablecer cuenta
-  document.getElementById('btn-logout-profile')?.addEventListener('click', () => {
-    openModal('SESION CERRADA', `
-      <p class="subtitle">Has cerrado sesion de forma segura.</p>
-      <button class="btn-bright-blue full-width" style="margin-top:0.9rem;" onclick="document.getElementById('btn-close-modal').click();">Volver a iniciar</button>
-    `);
-    navigateTo('view-inicio');
-  });
-
-  // Soporte Tecnico
-  document.getElementById('support-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const type = document.getElementById('sup-type').value;
+    const err = document.getElementById('support-error-box');
     const name = document.getElementById('sup-name').value.trim();
     const email = document.getElementById('sup-email').value.trim();
     const desc = document.getElementById('sup-desc').value.trim();
-    const errBox = document.getElementById('support-error-box');
-
-    if (!type || name.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || desc.length < 10) {
-      errBox.textContent = 'Completa todos los campos correctamente (descripcion minima de 10 caracteres).';
-      errBox.classList.remove('hidden');
+    if (!name || !email.includes('@') || !desc) {
+      err.textContent = 'Completa tu nombre, correo valido y descripcion.';
+      err.classList.remove('hidden');
       return;
     }
-
-    errBox.classList.add('hidden');
+    err.classList.add('hidden');
+    openModal('Solicitud enviada', `<p>Gracias <strong>${name}</strong>, nuestro equipo tecnico te respondera a <strong>${email}</strong>.</p>`);
     e.target.reset();
-    openModal('SOLICITUD ENVIADA', `<p class="subtitle">Tu reporte tecnico fue registrado. Te responderemos pronto a <strong>${email}</strong>.</p>`);
   });
-
-  /* ---------------------------------------------------------
-     12. INICIALIZACION AL CARGAR LA PAGINA
-  --------------------------------------------------------- */
-  window.EZ_APP = {
-    MUEBLES_DB,
-    state,
-    selectMueble,
-    navigateTo,
-    updateStepUI,
-    openModal,
-    closeModal,
-    speakCurrentStep,
-    stopAudioPlayback,
-    userProfile,
-    saveProfileToStorage
-  };
-  syncProfileUI();
-  selectMueble('m1');
-  applyAccessibilitySettings();
 });
