@@ -5,7 +5,7 @@
   const ROOM_ID = "room-box";
   let scene, camera, renderer, roomGroup, itemsGroup, floorMesh, wallMesh, selectedItem = null;
   let isDraggingItem = false, isOrbiting = false, prevX = 0, prevY = 0;
-  let camYaw = 0.55, camPitch = 0.42, camDist = 7.2;
+  let camYaw = 0.0, camPitch = 0.48, camDist = 8.4;
   let currentEnv = "estudio";
   let containerEl, statusPillEl, resizeObserver;
 
@@ -17,7 +17,7 @@
   };
 
   function getRoomSize(el) {
-    if (!el) return { w: 480, h: 360 };
+    if (!el) return { w: 480, h: 320 };
     const rect = el.getBoundingClientRect();
     let w = Math.round(rect.width) || el.clientWidth || 0;
     let h = Math.round(rect.height) || el.clientHeight || 0;
@@ -26,7 +26,7 @@
       w = parentW > 60 ? parentW : (window.innerWidth <= 768 ? Math.max(260, window.innerWidth - 48) : 480);
     }
     if (h < 40) {
-      h = window.innerWidth <= 768 ? 300 : 380;
+      h = window.innerWidth <= 768 ? 270 : 380;
     }
     return { w, h };
   }
@@ -44,6 +44,7 @@
       cnv.style.height = "100%";
       cnv.style.display = "block";
     }
+    updateRoomCamera();
   }
 
   function initRoom3D() {
@@ -67,10 +68,10 @@
     renderer.domElement.style.display = "block";
     containerEl.appendChild(renderer.domElement);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.8);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.82);
     scene.add(ambient);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    dirLight.position.set(5, 8, 6);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.82);
+    dirLight.position.set(4, 8, 6);
     scene.add(dirLight);
 
     roomGroup = new THREE.Group();
@@ -101,32 +102,32 @@
     }
 
     floorMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(6.4, 0.14, 6.4),
+      new THREE.BoxGeometry(5.6, 0.14, 5.6),
       new THREE.MeshStandardMaterial({ color: cfg.floor, roughness: 0.75 })
     );
     floorMesh.position.y = -1.2;
     roomGroup.add(floorMesh);
 
-    const grid = new THREE.GridHelper(6.4, 16, 0x94a3b8, 0xcbd5e1);
+    const grid = new THREE.GridHelper(5.6, 14, 0x94a3b8, 0xcbd5e1);
     grid.position.y = -1.12;
     roomGroup.add(grid);
 
     wallMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(6.4, 2.8, 0.14),
+      new THREE.BoxGeometry(5.6, 2.5, 0.14),
       new THREE.MeshStandardMaterial({ color: cfg.wall, roughness: 0.9 })
     );
-    wallMesh.position.set(0, 0.25, -3.13);
+    wallMesh.position.set(0, 0.1, -2.73);
     roomGroup.add(wallMesh);
 
     const leftWall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 2.8, 6.4),
+      new THREE.BoxGeometry(0.14, 2.5, 5.6),
       new THREE.MeshStandardMaterial({ color: cfg.wall, roughness: 0.9 })
     );
-    leftWall.position.set(-3.13, 0.25, 0);
+    leftWall.position.set(-2.73, 0.1, 0);
     roomGroup.add(leftWall);
 
     if (statusPillEl) {
-      statusPillEl.textContent = "Ambiente: " + cfg.label + " · Toca un objeto para mover";
+      statusPillEl.textContent = "Ambiente: " + cfg.label + " · Toca un objeto";
     }
   }
 
@@ -146,13 +147,13 @@
     };
 
     if (type === "estante") {
-      add(1.1, 1.65, 0.45, 0, -0.3, 0, wood);
-      add(1.0, 0.05, 0.42, 0, -0.5, 0.02, darkWood);
-      add(1.0, 0.05, 0.42, 0, 0.1, 0.02, darkWood);
+      add(1.05, 1.55, 0.42, 0, -0.35, 0, wood);
+      add(0.95, 0.05, 0.4, 0, -0.5, 0.02, darkWood);
+      add(0.95, 0.05, 0.4, 0, 0.05, 0.02, darkWood);
     } else if (type === "comoda") {
-      add(1.4, 1.0, 0.55, 0, -0.62, 0, wood);
-      add(1.3, 0.24, 0.04, 0, -0.4, 0.28, darkWood);
-      add(1.3, 0.24, 0.04, 0, -0.82, 0.28, darkWood);
+      add(1.3, 0.95, 0.5, 0, -0.65, 0, wood);
+      add(1.2, 0.22, 0.04, 0, -0.45, 0.26, darkWood);
+      add(1.2, 0.22, 0.04, 0, -0.85, 0.26, darkWood);
     } else if (type === "silla") {
       add(0.55, 0.08, 0.55, 0, -0.68, 0, darkWood);
       add(0.55, 0.62, 0.08, 0, -0.35, -0.23, darkWood);
@@ -171,13 +172,13 @@
       crown.userData.itemRoot = g;
       g.add(crown);
     } else if (type === "televisor") {
-      add(1.35, 0.78, 0.08, 0, -0.45, 0, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 }));
+      add(1.25, 0.72, 0.08, 0, -0.48, 0, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 }));
       add(0.4, 0.05, 0.25, 0, -1.1, 0, darkWood);
       add(0.08, 0.3, 0.08, 0, -0.95, 0, darkWood);
     } else {
-      add(1.65, 0.08, 0.85, 0, -0.45, 0, wood);
-      add(0.08, 1.3, 0.78, -0.75, -0.48, 0, darkWood);
-      add(0.08, 1.3, 0.78, 0.75, -0.48, 0, darkWood);
+      add(1.5, 0.08, 0.8, 0, -0.48, 0, wood);
+      add(0.08, 1.25, 0.72, -0.68, -0.5, 0, darkWood);
+      add(0.08, 1.25, 0.72, 0.68, -0.5, 0, darkWood);
     }
 
     g.userData.type = type;
@@ -189,11 +190,11 @@
       itemsGroup.remove(itemsGroup.children[0]);
     }
     const desk = createObjectMesh("escritorio");
-    desk.position.set(-0.6, 0, -0.6);
+    desk.position.set(-0.45, 0, -0.35);
     itemsGroup.add(desk);
 
     const lamp = createObjectMesh("lampara");
-    lamp.position.set(0.95, 0, 0.35);
+    lamp.position.set(0.85, 0, 0.35);
     itemsGroup.add(lamp);
 
     selectItem(desk);
@@ -202,7 +203,7 @@
   function selectItem(obj) {
     selectedItem = obj || null;
     if (statusPillEl && selectedItem) {
-      statusPillEl.textContent = "Seleccionado: " + (selectedItem.userData.type || "Mueble") + " (arrastra para mover)";
+      statusPillEl.textContent = "Seleccionado: " + (selectedItem.userData.type || "Mueble");
     }
   }
 
@@ -267,9 +268,13 @@
 
   function updateRoomCamera() {
     if (!camera) return;
-    camera.position.x = camDist * Math.sin(camYaw) * Math.cos(camPitch);
-    camera.position.y = Math.max(1.2, camDist * Math.sin(camPitch));
-    camera.position.z = camDist * Math.cos(camYaw) * Math.cos(camPitch);
+    const isMobile = window.innerWidth <= 768;
+    const dist = isMobile ? 9.6 : camDist;
+    const pitch = isMobile ? 0.52 : camPitch;
+    const yaw = isMobile ? Math.max(-0.55, Math.min(0.55, camYaw)) : camYaw;
+    camera.position.x = dist * Math.sin(yaw) * Math.cos(pitch);
+    camera.position.y = Math.max(2.0, dist * Math.sin(pitch));
+    camera.position.z = dist * Math.cos(yaw) * Math.cos(pitch);
     camera.lookAt(0, -0.45, 0);
   }
 
@@ -285,7 +290,7 @@
     document.querySelectorAll("#ar-object-dock .ar-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         const obj = createObjectMesh(chip.dataset.add);
-        obj.position.set((Math.random() - 0.5) * 2.2, 0, (Math.random() - 0.5) * 1.8);
+        obj.position.set((Math.random() - 0.5) * 1.8, 0, (Math.random() - 0.5) * 1.4);
         itemsGroup.add(obj);
         selectItem(obj);
       });
@@ -340,7 +345,7 @@
           isOrbiting = true;
           isDraggingItem = false;
         }
-        dom.setPointerCapture(e.pointerId);
+        try { dom.setPointerCapture(e.pointerId); } catch (_) {}
       });
 
       dom.addEventListener("pointermove", (e) => {
@@ -350,11 +355,11 @@
         prevY = e.clientY;
 
         if (isDraggingItem && selectedItem) {
-          selectedItem.position.x = Math.max(-2.5, Math.min(2.5, selectedItem.position.x + dx * 0.014));
-          selectedItem.position.z = Math.max(-2.4, Math.min(2.4, selectedItem.position.z + dy * 0.014));
+          selectedItem.position.x = Math.max(-2.1, Math.min(2.1, selectedItem.position.x + dx * 0.013));
+          selectedItem.position.z = Math.max(-2.0, Math.min(2.0, selectedItem.position.z + dy * 0.013));
         } else if (isOrbiting) {
-          camYaw -= dx * 0.01;
-          camPitch = Math.max(0.15, Math.min(1.15, camPitch + dy * 0.008));
+          camYaw = Math.max(-0.85, Math.min(0.85, camYaw - dx * 0.008));
+          camPitch = Math.max(0.2, Math.min(1.05, camPitch + dy * 0.007));
           updateRoomCamera();
         }
       });
