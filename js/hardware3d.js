@@ -1,340 +1,85 @@
-/* =========================================================
-   EZASSEMBLY - VISOR 3D DE HERRAJES Y COMPARADOR 3D
-========================================================= */
-(function () {
-  const miniRenderers = [];
-  let compareScene, compareCamera, compareRenderer, compareGroup, compareContainer;
-  let cmpYaw = 0.55, cmpPitch = 0.42, cmpDist = 4.6, cmpDragging = false, prevX = 0, prevY = 0;
+/* Piezas y herrajes: visor 3D interactivo de herrajes (perno, tornillo, tarugo, confirmat) y comparador 3D a escala */
+document.addEventListener('DOMContentLoaded', function () {
+  const stage = document.querySelector('#view-piezas .hw-stage');
+  if (!stage || !window.THREE) return;
+  const T = THREE, $ = s => document.querySelector(s), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  /* medidas reales en mm: largo útil, diámetro, tipo */
+  const SPEC = [{ t: 'allen', len: 40, d: 6 }, { t: 'phillips', len: 35, d: 4 }, { t: 'tarugo', len: 30, d: 8 }, { t: 'confirmat', len: 45, d: 5 }];
 
-  function getStageSize(el, fallbackW, fallbackH) {
-    if (!el) return { w: fallbackW, h: fallbackH };
-    const rect = el.getBoundingClientRect();
-    let w = Math.round(rect.width) || el.clientWidth || 0;
-    let h = Math.round(rect.height) || el.clientHeight || 0;
-    if (w < 30) {
-      const parentW = el.parentElement ? el.parentElement.clientWidth : 0;
-      w = parentW > 40 ? parentW : (window.innerWidth <= 768 ? Math.max(220, window.innerWidth - 64) : fallbackW);
-    }
-    if (h < 30) {
-      h = fallbackH;
-    }
-    return { w, h };
-  }
+  const css = document.createElement('style');
+  css.textContent = `.hw-stage{height:270px!important;display:block!important;position:relative;padding:0!important;background:radial-gradient(circle at 50% 40%,#f5faff,#d7e8f8)!important}
+.hw-stage canvas,#cmp-3d canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#vis-img{display:none!important}.hw-tools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.hw-tools button{font-size:.8rem;padding:.4rem .7rem}
+#cmp-3d{height:190px;margin-top:10px;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#f5faff,#d7e8f8)}`;
+  document.head.appendChild(css);
 
-  function ensureHardwareContainers() {
-    const viewHw = document.getElementById("view-herrajes");
-    const gridHw = document.getElementById("herrajes-cards-grid");
-    if (viewHw && gridHw) {
-      gridHw.querySelectorAll("article.surface-card").forEach((card, idx) => {
-        card.classList.add("hw-card-selectable");
-        if (!card.querySelector(".hw-3d-stage")) {
-          const stage = document.createElement("div");
-          stage.className = "hw-3d-stage";
-          stage.innerHTML = `<span class="hw-dim-tag">3D #${idx + 1}</span>`;
-          card.insertBefore(stage, card.firstChild);
-        }
-      });
+  const stripes = (kind, pitch) => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = kind === 'wood' ? '#d6a96d' : '#c3c9d0'; g.fillRect(0, 0, 64, 64); g.strokeStyle = kind === 'wood' ? 'rgba(110,70,30,.55)' : 'rgba(60,66,74,.7)'; g.lineWidth = 5;
+    if (kind === 'wood') { for (let x = 0; x < 64; x += 8) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 64); g.stroke(); } }
+    else { g.beginPath(); g.moveTo(0, 60); g.lineTo(64, 28); g.moveTo(0, 28); g.lineTo(64, -4); g.moveTo(0, 92); g.lineTo(64, 60); g.stroke(); }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+  const M = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, metalness: .55, roughness: .4 }, o || {}));
+  const cyl = (g, rt, rb, h, y, m, seg) => { const o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg || 28), m); o.position.y = y; g.add(o); return o; };
+  const thread = (len, pitch, kind) => { const t = stripes(kind); t.repeat.set(1, len / pitch); return M(0xffffff, { map: t }); };
 
-      if (!document.getElementById("hw-compare-card")) {
-        const banner = document.getElementById("herrajes-security-banner");
-        const cmpCard = document.createElement("div");
-        cmpCard.id = "hw-compare-card";
-        cmpCard.className = "surface-card";
-        cmpCard.style.marginTop = "1rem";
-        cmpCard.innerHTML = `
-          <h3>Comparador 3D de herrajes</h3>
-          <div class="hw-compare-row">
-            <select aria-label="Herraje izquierdo">
-              <option value="tornillo">Tornillo / Perno</option>
-              <option value="escuadra">Escuadra / Platina</option>
-              <option value="tarugo">Tarugo / Pin / Minifix</option>
-            </select>
-            <select aria-label="Herraje derecho">
-              <option value="escuadra">Escuadra / Platina</option>
-              <option value="tornillo">Tornillo / Perno</option>
-              <option value="tarugo">Tarugo / Pin / Minifix</option>
-            </select>
-          </div>
-          <div class="hw-compare-stage"></div>
-        `;
-        if (banner && banner.parentNode) {
-          banner.parentNode.insertBefore(cmpCard, banner);
-        } else {
-          viewHw.appendChild(cmpCard);
-        }
-      }
-    }
+  /* construye el herraje a lo largo del eje X, centrado; sus medidas se dibujan aparte */
+  function build(i) { const s = SPEC[i], g = new T.Group(), r = s.d / 2, dark = M(0x1c1f24, { metalness: .2 });
+    if (s.t === 'allen') { cyl(g, 5, 5, 6, 3, M(0x8d949c)); cyl(g, 2.6, 2.6, .3, 6.05, dark, 6); const sh = cyl(g, r, r, s.len, -s.len / 2, thread(s.len, 1, 'metal')); cyl(g, r * .8, r * .55, 1.2, -s.len - .6, M(0xaab1b9)); }
+    if (s.t === 'phillips') { cyl(g, 3.5, 4, 2.4, 1.2, M(0x9aa1a9)); const a = new T.Mesh(new T.BoxGeometry(5, .6, .9), dark), b = a.clone(); a.position.y = b.position.y = 2.35; b.rotation.y = Math.PI / 2; g.add(a, b);
+      cyl(g, r, r, s.len - 5, -(s.len - 5) / 2, thread(s.len - 5, 1.2, 'metal')); const tip = new T.Mesh(new T.ConeGeometry(r, 5, 20), M(0xaab1b9)); tip.rotation.x = Math.PI; tip.position.y = -(s.len - 2.5); g.add(tip); }
+    if (s.t === 'tarugo') { const wt = stripes('wood'); wt.repeat.set(2, 1); const w = M(0xffffff, { map: wt, metalness: 0, roughness: .85 }); cyl(g, r, r, s.len - 2, -s.len / 2, w, 24); cyl(g, r - .6, r, 1, -.5, M(0xc99a5b, { metalness: 0, roughness: .9 })); cyl(g, r, r - .6, 1, -s.len + .5, M(0xc99a5b, { metalness: 0, roughness: .9 })); }
+    if (s.t === 'confirmat') { const z = 0xcdb760; cyl(g, 3.6, 3.6, 2, 1, M(z)); cyl(g, 1.5, 1.5, .3, 2.05, dark, 6); cyl(g, 2.9, 2.9, 10, -5, M(z)); cyl(g, r, r, s.len - 12, -10 - (s.len - 12) / 2, thread(s.len - 12, 1.6, 'metal'));
+      const tip = new T.Mesh(new T.ConeGeometry(r, 3, 20), M(0xaab1b9)); tip.rotation.x = Math.PI; tip.position.y = -(s.len - 1.5); g.add(tip); }
+    const box = new T.Box3().setFromObject(g), c = box.getCenter(new T.Vector3()); g.children.forEach(o => { o.position.y -= c.y; });
+    const root = new T.Group(); root.add(g); g.rotation.z = Math.PI / 2; root.userData = { span: box.max.y - box.min.y, xs: c.y, g }; return root; }
 
-    const viewPiezas = document.getElementById("view-piezas");
-    if (viewPiezas) {
-      const partCards = viewPiezas.querySelectorAll(".part-card");
-      partCards.forEach((card) => {
-        if (!card.querySelector(".part-thumb")) {
-          const thumb = document.createElement("div");
-          thumb.className = "part-thumb";
-          card.insertBefore(thumb, card.firstChild);
-        }
-      });
+  const label = (txt, w) => { const c = document.createElement('canvas'); c.width = 160; c.height = 48; const g = c.getContext('2d'); g.fillStyle = 'rgba(7,38,64,.92)'; g.fillRect(0, 0, 160, 48);
+    g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 80, 25);
+    const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false })); s.scale.set(w, w * .3, 1); return s; };
+  const line = (a, b) => { const l = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(...a), new T.Vector3(...b)]), new T.LineBasicMaterial({ color: 0xe0a100, depthTest: false })); l.renderOrder = 5; return l; };
 
-      const partsGrid = viewPiezas.querySelector(".parts-grid");
-      if (partsGrid && !viewPiezas.querySelector(".part-detail-stage")) {
-        const detailBox = document.createElement("div");
-        detailBox.className = "surface-card";
-        detailBox.style.marginTop = "1rem";
-        detailBox.innerHTML = `
-          <h3>Vista 3D de detalle</h3>
-          <div class="part-detail-stage"></div>
-        `;
-        partsGrid.parentNode.insertBefore(detailBox, partsGrid.nextSibling);
-      }
-    }
-  }
+  /* ---------- escena genérica con órbita ---------- */
+  function mkView(host, rad0) { const ren = new T.WebGLRenderer({ antialias: true, alpha: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); host.appendChild(ren.domElement);
+    const sc = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .5, 600); sc.add(new T.HemisphereLight(0xffffff, 0x8899aa, .9)); const sun = new T.DirectionalLight(0xffffff, .9); sun.position.set(30, 50, 40); sc.add(sun);
+    const v = { ren, sc, cam, az: .5, pol: 1.25, rad: rad0, tRad: rad0, base: rad0, auto: false, w: 0, h: 0, extra: null }, ptr = new Map(); let pinch = 0; const cv = ren.domElement;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e); v.auto = false; });
+    ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, e => { ptr.delete(e.pointerId); pinch = 0; }));
+    cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return;
+      if (ptr.size === 1) { v.az -= (e.clientX - p.clientX) * .01; v.pol = cl(v.pol - (e.clientY - p.clientY) * .01, .2, 2.9); } ptr.set(e.pointerId, e);
+      if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) v.zoom(v.tRad * pinch / d); pinch = d; } });
+    cv.addEventListener('wheel', e => { e.preventDefault(); v.zoom(v.tRad * (1 + e.deltaY * .001)); }, { passive: false });
+    v.zoom = r => { v.tRad = cl(r, v.base / 2.5, v.base * 1.1); if (v.onZoom) v.onZoom(v.base / v.tRad); };
+    (function tick() { requestAnimationFrame(tick); if (!host.offsetParent) return; const w = host.clientWidth, h = host.clientHeight;
+      if (w !== v.w || h !== v.h) { v.w = w; v.h = h; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+      if (v.auto) v.az += .012; v.rad += (v.tRad - v.rad) * .15; if (v.step) v.step();
+      cam.position.set(v.rad * Math.sin(v.pol) * Math.sin(v.az), v.rad * Math.cos(v.pol), v.rad * Math.sin(v.pol) * Math.cos(v.az)); cam.lookAt(0, 0, 0); ren.render(sc, cam); })();
+    return v; }
 
-  function buildHardwareMesh(kind, colorHex, scaleFactor) {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({
-      color: colorHex || 0x8d5b4c,
-      roughness: 0.45,
-      metalness: 0.2
-    });
-    const k = (kind || "").toLowerCase();
+  /* ---------- visor principal ---------- */
+  const V = mkView(stage, 85); let cur = null, showDim = true, dimGrp = null, rollRef = null;
+  const rot = $('#vis-rot'), zoom = $('#vis-zoom');
+  function show(i) { if (cur) V.sc.remove(cur); if (dimGrp) V.sc.remove(dimGrp); cur = build(i); V.sc.add(cur); const s = SPEC[i], u = cur.userData;
+    V.base = V.tRad = V.rad = Math.max(70, u.span * 2.3); V.zoom(V.base / (zoom.value / 100)); rollRef = u.g;
+    const xs = u.xs, xe = xs + s.len, y = -9; dimGrp = new T.Group();
+    dimGrp.add(line([xs, y, 0], [xe, y, 0]), line([xs, y + 1.2, 0], [xs, y - 1.2, 0]), line([xe, y + 1.2, 0], [xe, y - 1.2, 0]));
+    const lb = label(s.len + ' mm', 12); lb.position.set((xs + xe) / 2, y - 3.5, 0); const dl = label('Ø ' + s.d + ' mm', 10); dl.position.set(xe + 8, 0, 0); dimGrp.add(lb, dl);
+    dimGrp.visible = showDim; V.sc.add(dimGrp); applyRoll(); }
+  const applyRoll = () => { if (rollRef) rollRef.rotation.x = rot.value * Math.PI / 180; };
+  rot.addEventListener('input', applyRoll); zoom.addEventListener('input', () => V.zoom(V.base / (zoom.value / 100))); V.onZoom = f => { zoom.value = cl(Math.round(f * 100), 100, 250); };
+  const bar = document.createElement('div'); bar.className = 'hw-tools';
+  bar.innerHTML = '<button type="button" class="soft-back-btn" data-t="dim">Medidas: sí</button><button type="button" class="soft-back-btn" data-t="auto">Giro automático</button><button type="button" class="soft-back-btn" data-t="reset">Restablecer vista</button>';
+  stage.after(bar);
+  bar.addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return;
+    if (t === 'dim') { showDim = !showDim; dimGrp.visible = showDim; e.target.textContent = 'Medidas: ' + (showDim ? 'sí' : 'no'); }
+    if (t === 'auto') { V.auto = !V.auto; e.target.classList.toggle('active', V.auto); }
+    if (t === 'reset') { V.az = .5; V.pol = 1.25; rot.value = 0; applyRoll(); V.zoom(V.base); } });
+  $('#vis-botones').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show([...$('#vis-botones').children].indexOf(b)); });
+  show(0);
 
-    if (k.includes("tornillo") || k.includes("perno")) {
-      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 20), mat);
-      head.position.y = 0.55;
-      g.add(head);
-
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 1.15, 16), mat);
-      shaft.position.y = -0.12;
-      g.add(shaft);
-    } else if (k.includes("escuadra") || k.includes("platina")) {
-      const a = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.45), mat);
-      a.position.set(0.22, 0, 0);
-      g.add(a);
-
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.45), mat);
-      b.position.set(-0.16, 0.38, 0);
-      g.add(b);
-    } else {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.45, 24), mat);
-      body.position.y = 0.05;
-      g.add(body);
-    }
-
-    g.scale.setScalar(scaleFactor || 1);
-    return g;
-  }
-
-  function cleanBrokenImages(container) {
-    if (!container) return;
-    container.querySelectorAll("img, .img-slot-box").forEach((img) => {
-      if (!img.getAttribute("src") || !img.complete || img.naturalWidth === 0) {
-        img.remove();
-      }
-    });
-  }
-
-  function renderMiniStages() {
-    if (typeof THREE === "undefined") return;
-    ensureHardwareContainers();
-    cleanBrokenImages(document.getElementById("view-herrajes"));
-    cleanBrokenImages(document.getElementById("view-piezas"));
-
-    while (miniRenderers.length > 0) {
-      const item = miniRenderers.pop();
-      try {
-        if (item.renderer && item.renderer.domElement && item.renderer.domElement.parentNode) {
-          item.renderer.domElement.parentNode.removeChild(item.renderer.domElement);
-        }
-        if (item.renderer && typeof item.renderer.dispose === "function") {
-          item.renderer.dispose();
-        }
-      } catch (_) {}
-    }
-
-    const stages = document.querySelectorAll("#view-herrajes .hw-3d-stage, #view-piezas .part-thumb");
-    stages.forEach((stage, idx) => {
-      stage.querySelectorAll("img, .img-slot-box, canvas").forEach((n) => n.remove());
-
-      const { w, h } = getStageSize(stage, 240, 140);
-      const sc = new THREE.Scene();
-      sc.background = new THREE.Color(0xf1f5f9);
-
-      const cam = new THREE.PerspectiveCamera(40, w / h, 0.1, 50);
-      cam.position.set(1.4, 1.25, 2.2);
-      cam.lookAt(0, 0.1, 0);
-
-      const ren = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-      ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      ren.setSize(w, h, false);
-      ren.domElement.style.width = "100%";
-      ren.domElement.style.height = "100%";
-      ren.domElement.style.display = "block";
-      stage.insertBefore(ren.domElement, stage.firstChild);
-
-      sc.add(new THREE.AmbientLight(0xffffff, 0.85));
-      const dl = new THREE.DirectionalLight(0xffffff, 0.75);
-      dl.position.set(2, 4, 3);
-      sc.add(dl);
-
-      const card = stage.closest(".surface-card, .catalog-item-card, .part-card") || stage.parentElement;
-      const titleText = card ? card.textContent : "";
-      const colors = [0x8d5b4c, 0x8d5b4c, 0x1e293b];
-      const mesh = buildHardwareMesh(titleText, colors[idx % colors.length], 1.0);
-      sc.add(mesh);
-
-      ren.render(sc, cam);
-      miniRenderers.push({ renderer: ren, scene: sc, camera: cam, mesh });
-    });
-  }
-
-  function updateCompareCamera() {
-    if (!compareCamera) return;
-    const d = window.innerWidth <= 768 ? 5.5 : cmpDist;
-    compareCamera.position.x = d * Math.sin(cmpYaw) * Math.cos(cmpPitch);
-    compareCamera.position.y = Math.max(0.8, d * Math.sin(cmpPitch));
-    compareCamera.position.z = d * Math.cos(cmpYaw) * Math.cos(cmpPitch);
-    compareCamera.lookAt(0, 0.05, 0);
-  }
-
-  function rebuildCompareItems() {
-    if (!compareGroup || typeof THREE === "undefined") return;
-    while (compareGroup.children.length > 0) {
-      compareGroup.remove(compareGroup.children[0]);
-    }
-
-    const selects = document.querySelectorAll("#view-herrajes select");
-    const leftVal = selects[0] ? selects[0].value : "pin";
-    const rightVal = selects[1] ? selects[1].value : "soporte";
-
-    const leftMesh = buildHardwareMesh(leftVal, 0x8d5b4c, 1.0);
-    leftMesh.position.set(-0.95, 0, 0);
-    compareGroup.add(leftMesh);
-
-    const rightMesh = buildHardwareMesh(rightVal, 0x8d5b4c, 1.0);
-    rightMesh.position.set(0.95, 0, 0);
-    compareGroup.add(rightMesh);
-  }
-
-  function initOrResizeCompareStage() {
-    if (typeof THREE === "undefined") return;
-    ensureHardwareContainers();
-    const stage = document.querySelector("#view-herrajes .hw-compare-stage, #view-piezas .part-detail-stage");
-    if (!stage) return;
-
-    cleanBrokenImages(stage);
-    const { w, h } = getStageSize(stage, 480, 260);
-
-    if (!compareRenderer || compareContainer !== stage) {
-      compareContainer = stage;
-      stage.querySelectorAll("canvas").forEach((c) => c.remove());
-
-      compareScene = new THREE.Scene();
-      compareScene.background = new THREE.Color(0xf8fafc);
-
-      compareCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 60);
-      updateCompareCamera();
-
-      compareRenderer = new THREE.WebGLRenderer({ antialias: true });
-      compareRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      compareRenderer.setSize(w, h, false);
-      compareRenderer.domElement.style.width = "100%";
-      compareRenderer.domElement.style.height = "100%";
-      compareRenderer.domElement.style.display = "block";
-      stage.insertBefore(compareRenderer.domElement, stage.firstChild);
-
-      compareScene.add(new THREE.AmbientLight(0xffffff, 0.85));
-      const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-      dir.position.set(3, 6, 4);
-      compareScene.add(dir);
-
-      const grid = new THREE.GridHelper(5, 10, 0xcbd5e1, 0xe2e8f0);
-      grid.position.y = -0.55;
-      compareScene.add(grid);
-
-      compareGroup = new THREE.Group();
-      compareScene.add(compareGroup);
-
-      rebuildCompareItems();
-
-      const dom = compareRenderer.domElement;
-      dom.addEventListener("pointerdown", (e) => {
-        cmpDragging = true;
-        prevX = e.clientX;
-        prevY = e.clientY;
-        try { dom.setPointerCapture(e.pointerId); } catch (_) {}
-      });
-      dom.addEventListener("pointermove", (e) => {
-        if (!cmpDragging) return;
-        const dx = e.clientX - prevX;
-        const dy = e.clientY - prevY;
-        prevX = e.clientX;
-        prevY = e.clientY;
-        cmpYaw -= dx * 0.012;
-        cmpPitch = Math.max(0.15, Math.min(1.15, cmpPitch + dy * 0.01));
-        updateCompareCamera();
-      });
-      const stopCmp = () => { cmpDragging = false; };
-      dom.addEventListener("pointerup", stopCmp);
-      dom.addEventListener("pointercancel", stopCmp);
-    } else {
-      compareCamera.aspect = w / h;
-      compareCamera.updateProjectionMatrix();
-      compareRenderer.setSize(w, h, false);
-      updateCompareCamera();
-    }
-  }
-
-  function refreshAllHardware3D() {
-    renderMiniStages();
-    initOrResizeCompareStage();
-  }
-
-  function animateHardware() {
-    requestAnimationFrame(animateHardware);
-    if (compareRenderer && compareScene && compareCamera) {
-      compareRenderer.render(compareScene, compareCamera);
-    }
-  }
-
-  document.addEventListener("click", (e) => {
-    if (
-      e.target.closest("[data-view='view-herrajes']") ||
-      e.target.closest("[data-view='view-piezas']") ||
-      e.target.closest("#herrajes-tabs-row button") ||
-      e.target.closest(".hw-card-selectable")
-    ) {
-      setTimeout(refreshAllHardware3D, 80);
-      setTimeout(refreshAllHardware3D, 250);
-    }
-  });
-
-  document.addEventListener("ez:view", (e) => {
-    if (e.detail?.viewId === "view-herrajes" || e.detail?.viewId === "view-piezas") {
-      setTimeout(refreshAllHardware3D, 80);
-      setTimeout(refreshAllHardware3D, 250);
-    }
-  });
-
-  document.addEventListener("ez:mueble", () => {
-    setTimeout(refreshAllHardware3D, 100);
-  });
-
-  document.addEventListener("change", (e) => {
-    if (e.target.closest("#view-herrajes select")) {
-      rebuildCompareItems();
-    }
-  });
-
-  window.addEventListener("resize", () => setTimeout(refreshAllHardware3D, 100));
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      setTimeout(refreshAllHardware3D, 160);
-      animateHardware();
-    });
-  } else {
-    setTimeout(refreshAllHardware3D, 160);
-    animateHardware();
-  }
-})();
+  /* ---------- comparador 3D a escala ---------- */
+  const card = $('#cmp-out').parentNode, box = document.createElement('div'); box.id = 'cmp-3d'; card.appendChild(box);
+  const C = mkView(box, 70); let ga = null, gb = null; C.auto = true;
+  function comp() { [ga, gb].forEach(g => g && C.sc.remove(g)); const ia = +$('#cmp-a').value, ib = +$('#cmp-b').value; ga = build(ia); gb = build(ib);
+    const place = (g, y, t) => { g.position.set(-25 + g.userData.span / 2, y, 0); const l = label(t, 7); l.position.set(-31 - g.position.x, 0, 0); g.add(l); C.sc.add(g); }; place(ga, 7, 'A'); place(gb, -7, 'B'); }
+  C.step = () => { }; $('#cmp-a').addEventListener('change', comp); $('#cmp-b').addEventListener('change', comp); comp();
+});
