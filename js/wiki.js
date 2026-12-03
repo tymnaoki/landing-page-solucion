@@ -1,8 +1,8 @@
 /* =========================================================
    EZASSEMBLY - WIKIESSAMBLE
-   (Ayuda visual grande, pensada para personas mayores:
+   Ayuda visual grande, pensada para personas mayores:
    explica cada paso con fotos, consejos claros y referencias
-   verificadas de foros, YouTube y TikTok)
+   verificadas de foros, YouTube)
 ========================================================= */
 document.addEventListener('DOMContentLoaded', () => {
   'use strict';
@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const WIKI_DATA = {
     m1: {
       nombre: 'Escritorio Nórdico',
-      imagen: 'assets/images/imagen10.png',
+      imagen: '../assets/images/imagen10.png',
       pasos: [
         {
           titulo: '1. Revisar tableros y herrajes sobre una manta',
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     m2: {
       nombre: 'Estante Vertical',
-      imagen: 'assets/images/imagen11.png',
+      imagen: '../assets/images/imagen11.png',
       pasos: [
         {
           titulo: '1. Separar los dos paneles laterales altos de 180 cm',
@@ -154,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     m3: {
       nombre: 'Mesa de Centro',
-      imagen: 'assets/images/imagen12.png',
+      imagen: '../assets/images/imagen12.png',
       pasos: [
         {
           titulo: '1. Revisar cubiertas superior e inferior sobre una manta',
@@ -215,7 +215,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     m4: {
       nombre: 'Cómoda 6 Cajones',
-      imagen: 'assets/images/imagen13.png',
+      imagen: '../assets/images/imagen13.png',
       pasos: [
         {
           titulo: '1. Separar rieles y atornillar correderas en los costados',
