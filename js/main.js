@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
       alto: '75 cm',
       ancho: '120 cm',
       fondo: '60 cm',
-      imagen: 'assets/images/imagen10.png',
+      imagen: '../assets/images/imagen10.png',
       imagenFallback: 'imagen10.png',
       pasos: [
         'Revision de tableros y herrajes: identifica el tablero principal, los 4 soportes de pata y los pernos de union.',
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
       alto: '180 cm',
       ancho: '65 cm',
       fondo: '30 cm',
-      imagen: 'assets/images/imagen11.png',
+      imagen: '../assets/images/imagen11.png',
       imagenFallback: 'imagen11.png',
       pasos: [
         'Verificacion de laterales altos: separa los paneles izquierdo y derecho de 180 cm.',
@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
       alto: '45 cm',
       ancho: '90 cm',
       fondo: '55 cm',
-      imagen: 'assets/images/imagen12.png',
+      imagen: '../assets/images/imagen12.png',
       imagenFallback: 'imagen12.png',
       pasos: [
         'Revision de cubiertas superior e inferior: protege ambas piezas sobre una manta.',
@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
       alto: '82 cm',
       ancho: '110 cm',
       fondo: '45 cm',
-      imagen: 'assets/images/imagen13.png',
+      imagen: '../assets/images/imagen13.png',
       imagenFallback: 'imagen13.png',
       pasos: [
         'Instalacion de correderas en costados: atornilla los rieles externos en ambos laterales y divisor central.',
@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
     name: 'NOMBRE_USUARIO',
     fullName: 'NOMBRE_COMPLETO_USUARIO',
     email: 'CORREO_USUARIO@DOMINIO.COM',
-    avatar: 'assets/images/imagen7.png'
+    avatar: '../assets/images/imagen7.png'
   };
 
   let userProfile = { ...defaultProfile };
