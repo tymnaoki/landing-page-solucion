@@ -1,5 +1,5 @@
 /* =========================================================
-   EZASSEMBLY - VISOR 3D INTERACTIVO
+   EZASSEMBLY - VISOR 3D INTERACTIVO 
 ========================================================= */
 (function () {
   const BOX_ID = "model-3d-box";
