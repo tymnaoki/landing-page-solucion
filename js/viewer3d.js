@@ -1,115 +1,216 @@
-/* Visor 3D de armado: rotar (arrastrar), zoom (rueda / pellizco), separación de piezas, paso a paso */
-(function () {
-  const box = document.getElementById('model-3d-box');
-  if (!box || !window.THREE) return;
-  const T = THREE, $ = s => box.querySelector(s);
-  const L = (n, s, sz, p, e) => ({ n, s, sz, p, e });
-  const MOD = {
-    m1() { const W = 12, H = 7.5, D = 6, P = [];
-      P.push(L('Tablero superior', 5, [W, .25, D], [0, H - .125, 0], [0, 5, 0]));
-      for (const x of [-1, 1]) for (const z of [-1, 1]) P.push(L('Patas', 2, [.4, H - .25, .4], [x * (W / 2 - .5), (H - .25) / 2, z * (D / 2 - .5)], [x * 1.5, -4, z * 1.5]));
-      for (const z of [-1, 1]) P.push(L('Travesaños', 1, [W - 1.4, .4, .3], [0, H - .7, z * (D / 2 - .5)], [0, 3, z * 2]));
-      P.push(L('Panel lateral', 3, [.2, 5, D - 1.4], [W / 2 - .5, 3.6, 0], [5, 0, 0]));
-      P.push(L('Cajón', 4, [4, 1.2, 4.2], [0, H - 1.5, 0], [0, 0, 7]));
-      return { W, H, D, P }; },
-    m2() { const W = 8, H = 18, D = 3.2, t = .25, P = [];
-      for (const x of [-1, 1]) P.push(L('Parantes laterales', 0, [t, H, D], [x * (W - t) / 2, H / 2, 0], [x * 5, 0, 0]));
-      for (const y of [4.5, 9, 13.5]) { P.push(L('Repisas', 2, [W - 2 * t, .25, D - .2], [0, y, 0], [0, 0, 7]));
-        for (const x of [-1, 1]) for (const z of [-1, 1]) P.push(L('Tarugos', 1, [.35, .2, .2], [x * (W / 2 - t - .2), y - .22, z * .8], [x * 2, 0, z * 2])); }
-      P.push(L('Base', 3, [W - 2 * t, t, D], [0, t / 2, 0], [0, -4, 0]), L('Tapa superior', 3, [W - 2 * t, t, D], [0, H - t / 2, 0], [0, 5, 0]));
-      for (const x of [-1, 1]) P.push(L('Escuadras', 4, [.9, .9, .15], [x * 2.5, H - 1.2, -D / 2 + .1], [0, 0, -4]));
-      return { W, H, D, P }; },
-    m3() { const W = 10, H = 4.2, D = 5.5, P = [];
-      P.push(L('Cubierta', 2, [W, .3, D], [0, H - .15, 0], [0, 4, 0]), L('Bandeja inferior', 1, [W - 1, .2, D - 1], [0, 1.2, 0], [0, -2.5, 0]));
-      for (const x of [-1, 1]) for (const z of [-1, 1]) { P.push(L('Patas', 1, [.4, H - .3, .4], [x * 4.5, (H - .3) / 2 + .08, z * 2.3], [x * 2, -1.5, z * 2]));
-        P.push(L('Topes antideslizantes', 3, [.45, .08, .45], [x * 4.5, .04, z * 2.3], [x * 2, -3, z * 2])); }
-      return { W, H, D, P }; },
-    m4() { const W = 12, H = 8.5, D = 4.5, P = [];
-      for (const x of [-1, 1]) P.push(L('Laterales', 0, [.25, H, D], [x * (W - .25) / 2, H / 2, 0], [x * 5, 0, 0]));
-      P.push(L('Base', 0, [W - .5, .25, D], [0, .125, 0], [0, -3, 0]), L('Tapa superior', 0, [W, .25, D], [0, H - .125, 0], [0, 5, 0]));
-      for (const x of [-1, 1]) for (const y of [1.8, 4.4, 7]) P.push(L('Rieles', 1, [.15, .15, D - .5], [x * (W / 2 - .4), y, 0], [x * 2, 0, 0]));
-      P.push(L('Panel trasero', 2, [W - .5, H - .5, .12], [0, H / 2, -D / 2 + .06], [0, 0, -5]));
-      for (const x of [-1, 1]) for (let r = 0; r < 3; r++) { const y = 1.6 + r * 2.6;
-        P.push(L('Cajones', 3, [(W - .9) / 2 - .1, 2.3, D - .6], [x * 2.95, y, .2], [0, 0, 6]));
-        P.push(L('Tiradores', 4, [.9, .15, .15], [x * 2.95, y, D / 2 - .1], [0, 0, 3])); }
-      return { W, H, D, P }; }
+/* =========================================================
+   EZASSEMBLY - VISOR 3D DE MUEBLES POR PASOS (THREE.JS)
+========================================================= */
+document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+  if (!window.THREE) return;
+
+  function woodTex(base, vein) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = base;
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = vein;
+    for (let y = 0; y < 128; y += 6) {
+      g.globalAlpha = 0.14 + (y % 12) * 0.01;
+      g.fillRect(0, y, 128, 2);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+
+  const MAT = {
+    oak: new THREE.MeshStandardMaterial({ map: woodTex('#d7b180', '#9c6e3b'), roughness: 0.65 }),
+    walnut: new THREE.MeshStandardMaterial({ map: woodTex('#7c4a27', '#3f210e'), roughness: 0.6 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.55 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 }),
+    dowel: new THREE.MeshStandardMaterial({ color: 0xb8864b, roughness: 0.75 }),
+    back: new THREE.MeshStandardMaterial({ color: 0xcaa472, roughness: 0.85 })
   };
-  window.EZ_MOD = MOD;
-  const wood = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-    g.fillStyle = '#b9793a'; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(${70 + Math.random() * 50 | 0},${35 + Math.random() * 30 | 0},10,${.1 + Math.random() * .2})`; g.lineWidth = 1 + Math.random() * 2;
-      const y = Math.random() * 128; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(40, y + Math.random() * 8 - 4, 90, y + Math.random() * 8 - 4, 128, y); g.stroke(); }
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
 
-  window.EZ_WOOD = wood;
-  const css = document.createElement('style');
-  css.textContent = `#guia3d-img,#model-3d-box .img-slot-box{display:none!important}
-#model-3d-box{position:relative;height:430px;min-height:430px;padding:0;overflow:hidden;border-radius:14px;display:block;background:radial-gradient(ellipse at 50% 35%,#245b7c 0%,#10304a 55%,#0a1c2e 100%)}
-#model-3d-box canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#model-3d-box canvas:active{cursor:grabbing}
-.v3-cap{position:absolute;top:10px;left:12px;font:600 11px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:#9fd0ff;background:rgba(7,20,34,.75);border-left:2px solid #3aa8ee;padding:6px 10px;text-transform:uppercase;max-width:70%}
-.v3-tools{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
-.v3-tools button{width:36px;height:36px;border-radius:8px;border:1px solid rgba(160,210,255,.35);background:rgba(10,28,46,.85);color:#fff;font-size:18px;cursor:pointer}
-.v3-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(7,20,34,.82);color:#cfe6fb;font:500 12px Inter,system-ui,sans-serif}
-.v3-bar input{flex:1;accent-color:#3aa8ee;min-width:60px}.v3-bar b{min-width:42px;text-align:right;font-family:ui-monospace,Consolas,monospace}
-.v3-bar select{background:#0f2a42;color:#fff;border:1px solid rgba(160,210,255,.35);border-radius:6px;padding:3px 6px}`;
-  document.head.appendChild(css);
+  function box(w, h, d, mat, x, y, z, step, rx = 0, ry = 0, rz = 0) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    m.userData.step = step;
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+  function cyl(r, h, mat, x, y, z, step, rx = 0, rz = 0) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, 0, rz);
+    m.userData.step = step;
+    m.castShadow = true;
+    return m;
+  }
 
-  const ren = new T.WebGLRenderer({ antialias: true, alpha: true }); ren.shadowMap.enabled = true; ren.setPixelRatio(Math.min(devicePixelRatio, 2));
-  box.insertBefore(ren.domElement, box.firstChild);
-  box.insertAdjacentHTML('beforeend', `<div class="v3-cap"></div><div class="v3-tools"><button data-a="reset" title="Reiniciar vista">⟳</button><button data-a="in" title="Acercar">+</button><button data-a="out" title="Alejar">−</button></div>
-<div class="v3-bar"><span>Separación de piezas</span><input type="range" min="0" max="100" value="0"><b>0 %</b><select><option value="step">Paso actual</option><option value="asm">Ensamblada</option><option value="exp">Explosionada</option></select></div>`);
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .1, 400), grp = new T.Group();
-  scene.add(grp, new T.HemisphereLight(0xdff0ff, 0x203040, .9));
-  const sun = new T.DirectionalLight(0xffffff, .9); sun.position.set(12, 25, 14); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 120 }); scene.add(sun);
-  const gnd = new T.Mesh(new T.PlaneGeometry(120, 120), new T.ShadowMaterial({ opacity: .4 })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; scene.add(gnd);
-  const grid = new T.GridHelper(60, 60, 0x2f7ab0, 0x1d4d70); grid.position.y = -.01; grid.material.transparent = true; grid.material.opacity = .45; scene.add(grid);
-  const mWood = new T.MeshStandardMaterial({ map: wood(), roughness: .7 }), mBlue = new T.MeshStandardMaterial({ color: 0x3aa8ee, roughness: .5 });
-  const lineMat = new T.LineBasicMaterial({ color: 0x3b2410, transparent: true, opacity: .45 });
+  function buildFurniture(id) {
+    const g = new THREE.Group();
+    if (id === 'm1') { // Escritorio Nordico (6 pasos)
+      g.add(box(1.5, 0.05, 0.75, MAT.oak, 0, 0.74, 0, 1));
+      [[-0.65, -0.3], [0.65, -0.3], [-0.65, 0.3], [0.65, 0.3]].forEach(([x, z]) => {
+        g.add(cyl(0.015, 0.06, MAT.dowel, x, 0.7, z, 2));
+        g.add(box(0.11, 0.015, 0.11, MAT.steel, x, 0.708, z, 3));
+        g.add(cyl(0.026, 0.74, MAT.oak, x * 1.06, 0.355, z * 1.06, 4, z > 0 ? -0.08 : 0.08, x > 0 ? 0.08 : -0.08));
+      });
+      g.add(box(1.3, 0.1, 0.025, MAT.oak, 0, 0.62, -0.28, 5));
+      g.add(box(0.7, 0.03, 0.03, MAT.steel, 0, 0.45, -0.28, 6));
+    } else if (id === 'm2') { // Estante Vertical (6 pasos)
+      [-0.38, 0.38].forEach(x => g.add(box(0.03, 1.85, 0.34, MAT.oak, x, 0.925, 0, 1)));
+      [-0.36, 0.36].forEach(x => [0.05, 0.92, 1.82].forEach(y => g.add(cyl(0.012, 0.04, MAT.steel, x, y, 0, 2, 0, Math.PI / 2))));
+      [0.04, 0.92, 1.83].forEach(y => g.add(box(0.74, 0.03, 0.33, MAT.oak, 0, y, 0, 3)));
+      g.add(box(0.76, 1.82, 0.012, MAT.back, 0, 0.92, -0.165, 4));
+      [0.48, 1.38].forEach(y => g.add(box(0.73, 0.026, 0.31, MAT.oak, 0, y, 0.005, 5)));
+      [-0.32, 0.32].forEach(x => g.add(box(0.05, 0.07, 0.05, MAT.steel, x, 1.81, -0.14, 6)));
+    } else if (id === 'm3') { // Mesa de Centro (5 pasos)
+      g.add(box(1.05, 0.045, 0.62, MAT.walnut, 0, 0.46, 0, 1));
+      [[-0.45, -0.24], [0.45, -0.24], [-0.45, 0.24], [0.45, 0.24]].forEach(([x, z]) => {
+        g.add(box(0.055, 0.44, 0.055, MAT.walnut, x, 0.22, z, 2));
+        g.add(cyl(0.026, 0.012, MAT.steel, x, 0.006, z, 5));
+      });
+      g.add(box(0.92, 0.03, 0.5, MAT.walnut, 0, 0.16, 0, 3));
+      [[-0.45, -0.24], [0.45, -0.24], [-0.45, 0.24], [0.45, 0.24]].forEach(([x, z]) => g.add(cyl(0.014, 0.05, MAT.steel, x, 0.44, z, 4)));
+    } else { // Comoda 6 Cajones (6 pasos)
+      [-0.58, 0, 0.58].forEach(x => g.add(box(0.028, 0.88, 0.48, MAT.white, x, 0.44, 0, 1)));
+      g.add(box(1.19, 0.03, 0.5, MAT.white, 0, 0.895, 0, 2));
+      g.add(box(1.16, 0.03, 0.48, MAT.white, 0, 0.02, 0, 2));
+      g.add(box(1.16, 0.86, 0.012, MAT.back, 0, 0.45, -0.235, 3));
+      for (let col = 0; col < 2; col++) {
+        for (let row = 0; row < 3; row++) {
+          const cx = col === 0 ? -0.29 : 0.29, cy = 0.18 + row * 0.27;
+          g.add(box(0.54, 0.24, 0.024, MAT.white, cx, cy, 0.24, 4));
+          g.add(box(0.5, 0.19, 0.4, MAT.back, cx, cy - 0.01, 0.03, 4));
+          g.add(box(0.14, 0.016, 0.025, MAT.steel, cx, cy + 0.02, 0.265, 5));
+        }
+      }
+      g.add(box(1.12, 0.05, 0.02, MAT.steel, 0, 0.015, 0.22, 6));
+    }
+    return g;
+  }
 
-  let cur = '', step = 0, tot = 6, parts = [], dim = { W: 10, H: 8, D: 6 }, mode = 'step', sep = 0, base = 20, az = -.7, pol = 1.05, rad = 20, tAz = az, tRad = rad, auto = false, tgt = new T.Vector3();
-  function load(id) { cur = id; parts.forEach(m => grp.remove(m)); parts = [];
-    const d = MOD[id](); dim = d;
-    d.P.forEach(o => { const m = new T.Mesh(new T.BoxGeometry(...o.sz), mWood); m.castShadow = m.receiveShadow = true;
-      m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry), lineMat)); m.userData = { o, k: 1 }; grp.add(m); parts.push(m); });
-    base = Math.max(d.W, d.H, d.D) * 2.5; tgt.set(0, d.H * .42, 0); reset(); }
-  function reset() { tAz = az = -.7; pol = 1.05; tRad = rad = base; }
-  function cap() { const names = {}; parts.forEach(m => { if (m.userData.o.s === step) names[m.userData.o.n] = (names[m.userData.o.n] || 0) + 1; });
-    const txt = Object.keys(names).map(n => n + (names[n] > 1 ? ' ×' + names[n] : '')).join(', ');
-    $('.v3-cap').textContent = `Paso ${String(step + 1).padStart(2, '0')} / ${String(tot).padStart(2, '0')} · ` + (mode === 'step' ? (txt || 'Revisión de piezas') : mode === 'asm' ? 'Vista ensamblada' : 'Vista explosionada'); }
-  const head = document.getElementById('guia3d-main-heading'), pill = document.getElementById('step-pill-label');
-  function sync() { const n = (head.textContent.match(/\((.*)\)/) || [])[1] || '';
-    const id = /Escritorio/.test(n) ? 'm1' : /Estante/.test(n) ? 'm2' : /Mesa/.test(n) ? 'm3' : /C[oó]moda/.test(n) ? 'm4' : (cur || 'm1');
-    if (id !== cur) load(id);
-    const m = pill.textContent.match(/(\d+)\s*de\s*(\d+)/); if (m) { step = +m[1] - 1; tot = +m[2]; } cap(); }
-  [head, pill].forEach(el => new MutationObserver(sync).observe(el, { childList: true, characterData: true, subtree: true }));
+  function makeScene(boxEl, camPos) {
+    const w = boxEl.clientWidth || 360, h = boxEl.clientHeight || 300;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf1f5f9);
+    const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 50);
+    camera.position.set(...camPos);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h);
+    boxEl.appendChild(renderer.domElement);
 
-  const rng = $('input'), pct = $('b'), sel = $('select');
-  rng.oninput = () => { sep = rng.value / 100; pct.textContent = rng.value + ' %'; };
-  sel.onchange = () => { mode = sel.value; cap(); };
-  box.addEventListener('click', e => { const a = e.target.dataset && e.target.dataset.a; if (!a) return;
-    if (a === 'reset') reset(); if (a === 'in') tRad = Math.max(base * .35, tRad * .8); if (a === 'out') tRad = Math.min(base * 2.2, tRad * 1.25); });
-  const on = (id, f) => { const b = document.getElementById(id); if (b) b.addEventListener('click', f); };
-  on('btn-fit-view', reset); on('btn-prev-angle', () => { tAz -= Math.PI / 4; }); on('btn-next-angle', () => { tAz += Math.PI / 4; });
-  on('btn-rotate-3d', () => { auto = !auto; }); on('btn-toggle-wire', () => { tRad = tRad < base * .8 ? base : base * .6; });
-  const ptr = new Map(); let pinch = 0;
-  ren.domElement.addEventListener('pointerdown', e => { ren.domElement.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e); auto = false; });
-  ren.domElement.addEventListener('pointerup', e => ptr.delete(e.pointerId)); ren.domElement.addEventListener('pointercancel', e => ptr.delete(e.pointerId));
-  ren.domElement.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return;
-    if (ptr.size === 1) { az += (e.clientX - p.clientX) * -.008; tAz = az; pol = Math.min(1.5, Math.max(.15, pol - (e.clientY - p.clientY) * .008)); }
-    ptr.set(e.pointerId, e);
-    if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) tRad = Math.min(base * 2.2, Math.max(base * .35, tRad * pinch / d)); pinch = d; } else pinch = 0; });
-  ren.domElement.addEventListener('wheel', e => { e.preventDefault(); tRad = Math.min(base * 2.2, Math.max(base * .35, tRad * (1 + e.deltaY * .001))); }, { passive: false });
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.85);
+    dl.position.set(3, 5, 4);
+    scene.add(dl);
+    const grid = new THREE.GridHelper(3.2, 12, 0x94a3b8, 0xe2e8f0);
+    scene.add(grid);
+    return { scene, camera, renderer };
+  }
 
-  let W0 = 0, H0 = 0;
-  (function tick() { requestAnimationFrame(tick); if (!box.offsetParent || !parts.length) return;
-    const w = box.clientWidth, h = box.clientHeight; if (w !== W0 || h !== H0) { W0 = w; H0 = h; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    if (auto) tAz += .008; az += (tAz - az) * .12; rad += (tRad - rad) * .12;
-    cam.position.set(tgt.x + rad * Math.sin(pol) * Math.sin(az), tgt.y + rad * Math.cos(pol), tgt.z + rad * Math.sin(pol) * Math.cos(az)); cam.lookAt(tgt);
-    parts.forEach(m => { const o = m.userData.o; let k = mode === 'exp' ? 1 : mode === 'asm' ? 0 : (o.s >= step ? 1 : 0); k = Math.max(k, sep);
-      m.userData.k += (k - m.userData.k) * .12; const q = m.userData.k;
-      m.position.set(o.p[0] + o.e[0] * q, o.p[1] + o.e[1] * q, o.p[2] + o.e[2] * q);
-      m.material = (mode === 'step' && o.s === step) ? mBlue : mWood; });
-    ren.render(scene, cam); })();
-  sync();
-})();
+  /* Visor principal en Guia 3D */
+  const host = document.getElementById('model-3d-box');
+  if (!host) return;
+  host.innerHTML = '<span class="v3d-hud" id="v3d-hud">Arrastra para rotar · Rueda para zoom</span>';
+  const { scene, camera, renderer } = makeScene(host, [1.85, 1.35, 2.1]);
+
+  let model = null, stepMax = 1, rotY = 0.55, rotX = 0.28, dist = 2.6, autoSpin = false, wire = false, drag = false, px = 0, py = 0;
+
+  function loadModel(id) {
+    if (model) scene.remove(model);
+    model = buildFurniture(id);
+    scene.add(model);
+    applyStep(window.EZ_APP?.state.currentStepIndex ?? 0);
+  }
+
+  function applyStep(idx) {
+    stepMax = idx + 1;
+    if (!model) return;
+    model.traverse(o => {
+      if (o.isMesh && o.userData.step) {
+        const s = o.userData.step;
+        o.visible = s <= stepMax;
+        if (o.material && !o.userData.baseMat) o.userData.baseMat = o.material;
+        o.material = (s === stepMax)
+          ? new THREE.MeshStandardMaterial({ color: 0x0077ff, emissive: 0x003388, roughness: 0.4, wireframe: wire })
+          : o.userData.baseMat;
+        if (o.material !== o.userData.baseMat) {} else { o.material.wireframe = wire; }
+      }
+    });
+  }
+
+  host.addEventListener('pointerdown', e => { drag = true; px = e.clientX; py = e.clientY; });
+  window.addEventListener('pointerup', () => { drag = false; });
+  host.addEventListener('pointermove', e => {
+    if (!drag) return;
+    rotY += (e.clientX - px) * 0.012;
+    rotX = Math.max(-0.2, Math.min(1.2, rotX + (e.clientY - py) * 0.01));
+    px = e.clientX; py = e.clientY;
+  });
+  host.addEventListener('wheel', e => {
+    e.preventDefault();
+    dist = Math.max(1.3, Math.min(4.5, dist + (e.deltaY > 0 ? 0.22 : -0.22)));
+  }, { passive: false });
+
+  document.getElementById('btn-fit-view')?.addEventListener('click', () => { rotY = 0.55; rotX = 0.28; dist = 2.6; autoSpin = false; wire = false; applyStep(stepMax - 1); });
+  document.getElementById('btn-prev-angle')?.addEventListener('click', () => { rotY -= 0.45; });
+  document.getElementById('btn-next-angle')?.addEventListener('click', () => { rotY += 0.45; });
+  document.getElementById('btn-rotate-3d')?.addEventListener('click', () => { autoSpin = !autoSpin; });
+  document.getElementById('btn-toggle-wire')?.addEventListener('click', () => { wire = !wire; applyStep(stepMax - 1); });
+
+  function tick() {
+    requestAnimationFrame(tick);
+    if (host.offsetParent === null) return;
+    const w = host.clientWidth, h = host.clientHeight;
+    if (w && h && (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()))) {
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    if (autoSpin) rotY += 0.012;
+    const targetY = 0.55;
+    camera.position.set(
+      Math.sin(rotY) * Math.cos(rotX) * dist,
+      targetY + Math.sin(rotX) * dist,
+      Math.cos(rotY) * Math.cos(rotX) * dist
+    );
+    camera.lookAt(0, targetY, 0);
+    renderer.render(scene, camera);
+  }
+  tick();
+
+  /* Mini visor 3D dentro de Realidad Aumentada */
+  const arStage = document.getElementById('ar-camera-stage');
+  let arMini = null;
+  if (arStage) {
+    const miniBox = document.createElement('div');
+    miniBox.className = 'ar-3d-mini';
+    arStage.appendChild(miniBox);
+    arMini = makeScene(miniBox, [1.5, 1.1, 1.7]);
+    arMini.camera.lookAt(0, 0.5, 0);
+  }
+  function loadArMini(id) {
+    if (!arMini) return;
+    if (arMini.model) arMini.scene.remove(arMini.model);
+    arMini.model = buildFurniture(id);
+    arMini.model.scale.setScalar(0.85);
+    arMini.scene.add(arMini.model);
+  }
+  (function tickAr() {
+    requestAnimationFrame(tickAr);
+    if (!arMini || !arStage || arStage.offsetParent === null) return;
+    if (arMini.model) arMini.model.rotation.y += 0.01;
+    arMini.renderer.render(arMini.scene, arMini.camera);
+  })();
+
+  document.addEventListener('ez:mueble', e => { loadModel(e.detail.muebleId); loadArMini(e.detail.muebleId); });
+  document.addEventListener('ez:step', e => applyStep(e.detail.stepIndex));
+
+  window.EZ_MOD = { buildFurniture, MAT, woodTex };
+  const initId = window.EZ_APP?.state.currentMuebleId || 'm1';
+  loadModel(initId);
+  loadArMini(initId);
+});
